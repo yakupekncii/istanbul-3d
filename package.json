@@ -1,0 +1,25 @@
+{
+  "name": "istanbul-3d",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Tarayıcıda çalışan, gerçek harita verisiyle kurulmuş açık kaynak 3D İstanbul",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "harita-cek": "node araclar/harita-cek.mjs",
+    "harita": "node araclar/harita-cevir.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/archivo": "^5.2.8",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "clipper-lib": "^6.4.2",
+    "earcut": "^3.3.0",
+    "pngjs": "^7.0.0",
+    "vite": "^8.0.0"
+  }
+}

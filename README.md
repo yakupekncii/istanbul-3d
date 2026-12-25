@@ -1,0 +1,67 @@
+# İstanbul 3D
+
+Tarayıcıda çalışan, gerçek harita verisiyle kurulmuş açık kaynak bir İstanbul. Arabaya bin, in, yürü, şehri tanı.
+
+*An open-source 3D Istanbul in the browser, built from OpenStreetMap: drive, walk, explore. Contributions welcome, in Turkish or English.*
+
+![Galata Köprüsü'nde T1 tramvayı](resim/tramvay.jpg)
+
+| | |
+| - | - |
+| ![Galata Köprüsü](resim/galata-koprusu.jpg) | ![Köprünün altındaki yürüyüş yolu](resim/kopru-alti.jpg) |
+| ![Eminönü'nde otobüs](resim/otobus.jpg) | ![Gece Eminönü durağı](resim/gece.jpg) |
+
+**Şu anki bölge:** Galata, Karaköy, Eminönü, Sarayburnu (yaklaşık 3,1 x 3,7 km, 13.700 bina, 4.100 yol).
+
+## Çalıştır
+Node 22 ya da üstü gerekir.
+```
+git clone https://github.com/yakupekncii/istanbul-3d.git
+cd istanbul-3d
+npm install
+npm run dev
+```
+Tarayıcıda http://localhost:5175 adresini aç. En iyi sonuç güncel Chrome ya da Edge'de, ayrı ekran kartıyla alınır.
+
+| Tuş | İş |
+| - | - |
+| W A S D, oklar | Sür, yürü |
+| Boşluk | El freni, zıpla |
+| E | Arabaya bin, in |
+| Shift | Koş |
+| H | Korna |
+| Esc | Mola: ayarlar, arabayı yola koy, ana ekrana çık |
+| T | Günün saati |
+| R | Arabayı yola koy |
+| F | Kare hızı |
+
+Esc menüsünden günün saati, görüntü kalitesi, trafik yoğunluğu, ses ve fare hızı değişir. Oyun kolu desteği de var. Adres sonuna `?saat=gece`, `?oran=1` (çözünürlük) ve `?ayna=0.25` (su yansıması) eklenebilir.
+
+## İçinde ne var?
+- Şerit, ışık ve takip mesafesine uyan trafik: otomobil, taksi, minibüs, otobüs
+- T1 ve T5 tramvayları, duraklar, kırmızı nostaljik tramvay
+- Galata Köprüsü: üstünde balıkçılar, altında yürüyüş yolu ve lokantalar
+- Yalnız yaya geçidinden geçen yayalar, balık ekmek tekneleri, vapurlar, martılar
+- Trafik lambaları, levhalar, sokak adı tabelaları
+
+En ayrıntılı işlenen yer Eminönü Meydanı ile Galata Köprüsü çevresi.
+
+## Neyi gerçek, neyi temsili?
+- **Gerçek:** sokaklar ve adları, bina izleri, kıyı çizgisi, tepeler, köprülerin yeri.
+- **Tahmini:** bina yüksekliklerinin çoğu. OpenStreetMap'te kat sayısı olan bina az.
+- **Temsili:** trafiğin akışı, ışık süreleri, levhaların yeri, tramvay saatleri, cepheler, dükkân adları, camilerin ayrıntısı. Simge yapıların gerçek modelleri henüz yok.
+
+## Kod
+| Yer | Ne |
+| - | - |
+| `araclar/` | OpenStreetMap ve yükseklik verisini oyunun haritasına çevirir. Bölge sınırı `bolge.mjs` içinde |
+| `src/harita.js`, `src/carpisma.js` | Zemin yüksekliği, kıyı, köprü ve duvarlar |
+| `src/dunya/` | Arazi, binalar, cepheler, yollar, işaretler, sahil, su, gökyüzü, çizilen dokular |
+| `src/trafik/` | Araç modelleri, trafik, tramvay |
+| `src/insan/` | Balıkçılar ve yayalar |
+| `src/oyuncu/` | Araba, yürüyen karakter, kamera, tuşlar, ses |
+| `src/arayuz/` | Göstergeler, Esc menüsü, küçük harita, "şehri tanı" kartları (`yerler.js`) |
+
+Haritayı yenilemek için: `npm run harita-cek`, sonra `npm run harita`.
+
+Katkı için [CONTRIBUTING.md](CONTRIBUTING.md). Lisanslar için [KAYNAKLAR.md](KAYNAKLAR.md).

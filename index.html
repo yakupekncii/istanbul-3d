@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>İstanbul 3D</title>
+<meta name="description" content="Gerçek harita verisiyle kurulmuş, tarayıcıda gezilen açık kaynak İstanbul.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%23122a35'/><path d='M12 27V13l4-9 4 9v14z' fill='%23f0b45c'/></svg>">
+<link rel="stylesheet" href="./src/arayuz/stil.css">
+</head>
+<body>
+<canvas id="sahne"></canvas>
+<div id="gosterge" hidden>
+  <div id="ustsol"><div id="sokak"></div><div id="saat"></div></div>
+  <div id="haritakutu"><canvas id="harita" width="240" height="240"></canvas><div id="bulunan"></div></div>
+  <aside id="yer"><div id="yer-yil"></div><h2 id="yer-ad"></h2><p id="yer-metin"></p></aside>
+  <div id="ipucu"></div>
+  <div id="hizkutu"><div id="hizsatir"><span id="hiz">0</span><span id="birim">km/sa<b id="vites">1</b></span></div><div id="devirkap"><i id="devir"></i></div></div>
+  <div id="fps" hidden></div>
+</div>
+<section id="menu" hidden aria-label="Duraklatıldı">
+  <nav>
+    <h2>Mola</h2>
+    <button id="m-devam">Devam et</button>
+    <button id="m-yol">Arabayı yola koy</button>
+    <button id="m-bas">Eminönü'ne dön</button>
+    <button id="m-cik">Ana ekrana çık</button>
+  </nav>
+  <form id="ayar" onsubmit="return false">
+    <fieldset id="a-saat"><legend>Günün saati</legend></fieldset>
+    <fieldset id="a-kalite"><legend>Görüntü kalitesi</legend></fieldset>
+    <fieldset id="a-trafik"><legend>Trafik ve kalabalık</legend></fieldset>
+    <label>Ses <input id="a-ses" type="range" min="0" max="100"><output></output></label>
+    <label>Fare hassasiyeti <input id="a-fare" type="range" min="20" max="200"><output></output></label>
+    <label class="tik"><input id="a-fps" type="checkbox"> Kare hızını göster</label>
+    <p id="m-tus"><span><b>W A S D</b> sür, yürü</span> <span><b>Boşluk</b> el freni, zıpla</span> <span><b>E</b> bin, in</span> <span><b>Shift</b> koş</span> <span><b>H</b> korna</span> <span><b>T</b> saat</span> <span><b>R</b> yola koy</span> <span><b>Esc</b> menü</span></p>
+  </form>
+</section>
+<div id="perde"></div>
+<main id="giris">
+  <div id="giris-ic">
+    <h1>İstanbul</h1>
+    <p>Gerçek sokaklar, gerçek tepeler. Galata’dan Sarayburnu’na arabayla ya da yürüyerek gez.</p>
+    <button id="basla" disabled>Yükleniyor</button>
+    <div id="cubuk"><i id="dolu"></i></div>
+    <dl id="tuslar"><dt>W A S D</dt><dd>sür, yürü</dd><dt>Boşluk</dt><dd>el freni, zıpla</dd><dt>E</dt><dd>arabaya bin, in</dd><dt>Shift</dt><dd>koş</dd><dt>T</dt><dd>günün saati</dd><dt>R</dt><dd>arabayı yola koy</dd><dt>H</dt><dd>korna</dd><dt>Esc</dt><dd>menü ve ayarlar</dd></dl>
+  </div>
+  <footer>Harita © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap katkıcıları</a></footer>
+</main>
+<script type="module" src="./src/ana.js"></script>
+</body>
+</html>
