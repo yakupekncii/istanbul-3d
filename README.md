@@ -13,6 +13,7 @@ Kurulum yok. Bilgisayarda, güncel Chrome ya da Edge ile aç; ilk açılış int
 | - | - |
 | ![Galata Köprüsü](resim/galata-koprusu.jpg) | ![Köprünün altındaki yürüyüş yolu](resim/kopru-alti.jpg) |
 | ![Kapalıçarşı](resim/kapalicarsi.jpg) | ![Beyazıt Kapısı](resim/beyazit-kapisi.jpg) |
+| ![Sultanahmet Camii'nin avlusu](resim/sultanahmet-avlu.jpg) | ![Gece Ayasofya](resim/ayasofya-gece.jpg) |
 | ![Eminönü'nde otobüs](resim/otobus.jpg) | ![Gece Eminönü durağı](resim/gece.jpg) |
 
 **Şu anki bölge:** Galata, Karaköy, Eminönü, Kapalıçarşı, Sarayburnu (yaklaşık 3,1 x 3,7 km, 13.700 bina, 5.800 yol parçası).
@@ -50,6 +51,7 @@ Esc menüsünden günün saati, görüntü kalitesi, trafik yoğunluğu, ses ve 
 - Eminönü, Karaköy ve Haliç iskelelerinden vapura binilir: güvertede gezilir, karşıda inilir, istenirse yol atlanır
 - Trafik lambaları, levhalar, sokak adı tabelaları
 - Kapalıçarşı: 90 sokağı, boyalı tonozları ve dükkânlarıyla içinde gezilir
+- Ayasofya, Sultanahmet, Süleymaniye, Yeni Cami, Galata Kulesi, Dikilitaş, çeşmeler ve türbeler kendi biçimleriyle; üç büyük caminin avlusuna girilir, geceleri ışıklandırılır
 - Haritadaki 7.600'den fazla yerin gerçek adı: dükkân tabelaları, kurum levhaları, han yazıları
 
 En ayrıntılı işlenen yer Eminönü Meydanı ile Galata Köprüsü çevresi.
@@ -57,14 +59,14 @@ En ayrıntılı işlenen yer Eminönü Meydanı ile Galata Köprüsü çevresi.
 ## Neyi gerçek, neyi temsili?
 - **Gerçek:** sokaklar ve adları, haritada kayıtlı dükkân ve kurum adları, Kapalıçarşı'nın sokak planı, bina izleri, kıyı çizgisi, tepeler, köprülerin yeri.
 - **Tahmini:** bina yüksekliklerinin çoğu. OpenStreetMap'te kat sayısı olan bina az.
-- **Temsili:** trafiğin akışı, ışık süreleri, levhaların yeri, tramvay saatleri, cepheler, haritada adı olmayan dükkânların tabelaları, Kapalıçarşı'nın ölçüleri ve süslemeleri, camilerin ayrıntısı. Simge yapıların gerçek modelleri henüz yok.
+- **Temsili:** trafiğin akışı, ışık süreleri, levhaların yeri, tramvay saatleri, cepheler, haritada adı olmayan dükkânların tabelaları, Kapalıçarşı'nın ölçüleri ve süslemeleri, simge yapıların ayrıntısı (yerleri haritadan, biçimleri fotoğraflarından ve bilinen ölçülerinden). Öteki camiler hâlâ genel kalıpla çiziliyor.
 
 ## Kod
 | Yer | Ne |
 | - | - |
 | `araclar/` | OpenStreetMap ve yükseklik verisini oyunun haritasına çevirir. Bölge sınırı `bolge.mjs` içinde |
 | `src/harita.js`, `src/carpisma.js` | Zemin yüksekliği, kıyı, köprü ve duvarlar |
-| `src/dunya/` | Arazi, binalar, cepheler, yollar, işaretler, sahil, su, gökyüzü, çizilen dokular |
+| `src/dunya/` | Arazi, binalar, simge yapılar (`simge.js`), cepheler, yollar, işaretler, sahil, su, gökyüzü, çizilen dokular |
 | `src/trafik/` | Araç modelleri, trafik, tramvay |
 | `src/insan/` | Balıkçılar ve yayalar |
 | `src/oyuncu/` | Araba, yürüyen karakter, kamera, tuşlar, ses |

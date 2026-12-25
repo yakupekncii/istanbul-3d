@@ -1,4 +1,5 @@
 // Bina duvarları ve köprü korkulukları için 2 boyutlu, ızgaralı çarpışma.
+import { simgeDuvar, meydanDuvar } from './dunya/simge.js';
 const HUCRE = 12;
 export class Carpisma {
   constructor(harita) {
@@ -7,8 +8,10 @@ export class Carpisma {
       const p = b.p, n = p.length;
       let taban = Infinity;
       for (let i = 0; i < n; i += 2) taban = Math.min(taban, harita.zemin(p[i], p[i + 1]));
+      const sd = simgeDuvar(b); if (sd) { for (const s of sd) this.ekle(...s, taban + 12); continue; }
       for (let i = 0; i < n; i += 2) this.ekle(p[i], p[i + 1], p[(i + 2) % n], p[(i + 3) % n], taban + b.h);
     }
+    for (const s of meydanDuvar()) this.ekle(...s, harita.zemin(s[0], s[1]) + 5);
     this.altGecitEkle(); this._galata();
     for (const k of harita.kopruler) for (const s of k.par) for (const y of [-1, 1]) {
       const o = (k.w / 2 - 0.4) * y, ADIM = 6;

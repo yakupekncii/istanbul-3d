@@ -7,6 +7,7 @@ import { gece, lamba } from './ortak.js';
 import { Cephe, P } from './cephe.js';
 import { adlariDagit } from './isimler.js';
 import { ozelBina } from './ozel.js';
+import { simgeBina, meydanKur } from './simge.js';
 
 const PARCA = 250, YZ = 4;
 const SIVA_RENK = ['#cfc4ae', '#c4ab94', '#bdb3a4', '#a9aea6', '#d2cdc2', '#b68b76', '#c5b08c', '#9ea6aa', '#d9d4c8', '#a8967f', '#b5a89e', '#bfae88', '#8f8a82', '#cbbfb0'];
@@ -59,12 +60,12 @@ export function binalariKur(h, dk) {
   const cephe = grup.userData.cephe = new Cephe(), iz = binaIzi(h), adlar = adlariDagit(h, iz); grup.userData.carsiAd = adlar.carsi;
   for (const b of h.binalar) {
     if (b.t === 4) { if (h.kiyiya(b.p[0], b.p[1]) < 6) continue; if (b.h < 30) b.t = 5; } // metro köprüsünün ayağı henüz yok; surlardaki küçük kuleler düz taş
-    const oz = ozelBina(h, b); if (oz) { grup.add(oz); continue; }
+    if (/Hünkar Kasrı/.test(b.ad)) { b.t = 2; b.h = 9; } const oz = ozelBina(h, b) || simgeBina(h, b, dk); if (oz) { grup.add(oz); continue; }
     const k = Math.floor(b.p[0] / PARCA) + ',' + Math.floor(b.p[1] / PARCA);
     let t = parcalar.get(k); if (!t) parcalar.set(k, t = new Torba());
     bina(t, h, b, r, cephe, iz, adlar.son.get(b.no));
   }
-  const mat = grup.userData.mat = binaMalzemesi(dk);
+  grup.add(meydanKur(h, dk)); const mat = grup.userData.mat = binaMalzemesi(dk);
   for (const t of parcalar.values()) { const m = new THREE.Mesh(t.geo(), mat); m.castShadow = m.receiveShadow = true; grup.add(m); }
   grup.userData.bitir = () => grup.add(cephe.kur()); h.binalarda = (x, z) => iz(x, z, -1);
   return grup;

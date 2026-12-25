@@ -85,7 +85,7 @@ export function agaclariKur(h, carpisma) {
   for (let z = h.z0; z < h.z1; z += 8) for (let x = h.x0; x < h.x1; x += 8) {
     const px = x + r() * 7, pz = z + r() * 7, y = h.yesil(px, pz);
     if (y < 100 || r() > (y > 200 ? 0.62 : 0.14) || h.kiyiya(px, pz) < 5) continue;
-    if (yolIz.has(Math.round(px / 5) + ',' + Math.round(pz / 5)) || carpisma.daire(px, pz, 2.2)) continue;
+    if (yolIz.has(Math.round(px / 5) + ',' + Math.round(pz / 5)) || carpisma.daire(px, pz, 2.2) || h.binalarda?.(px, pz)) continue;
     yer.push([px, pz]);
   }
   // cadde ağaçları

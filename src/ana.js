@@ -6,6 +6,7 @@ import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { haritaYukle, metre } from './harita.js';
 import { Carpisma } from './carpisma.js';
+import { simgeTemizle } from './dunya/simge.js';
 import { zeminDokulari, cepheDokulari, dalgaDokusu } from './dunya/dokular.js';
 import { kiyiHaritasi, gece } from './dunya/ortak.js';
 import { araziKur, agaclariKur } from './dunya/arazi.js';
@@ -40,7 +41,7 @@ async function kur() {
   const sahne = new THREE.Scene(), kam = new THREE.PerspectiveCamera(56, innerWidth / innerHeight, 0.25, 12000);
   const paketSoz = paketYukle(), fotoSoz = fotoYukle(); const [h, yy, iv] = await Promise.all([haritaYukle(() => ilerle(0.12)), yayaYukle(), insanYukle(), document.fonts.load('600 74px "Archivo Variable"', 'İŞĞ')]);
   ilerle(0.25); await nefes();
-  kiyiHaritasi(h); const carp = new Carpisma(h); ilerle(0.32); await nefes();
+  kiyiHaritasi(h); simgeTemizle(h); const carp = new Carpisma(h); ilerle(0.32); await nefes();
   const zd = h.zd = zeminDokulari(); zd.foto = await fotoSoz; ilerle(0.42); await nefes();
   const cd = cepheDokulari(v => ilerle(0.42 + v * 0.25)); await nefes();
   const dalga = dalgaDokusu(); ilerle(0.72); await nefes();
