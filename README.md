@@ -45,7 +45,8 @@ Esc menüsünden günün saati, görüntü kalitesi, trafik yoğunluğu, ses ve 
 - Şerit, ışık ve takip mesafesine uyan trafik: otomobil, taksi, minibüs, otobüs
 - T1 ve T5 tramvayları, duraklar, kırmızı nostaljik tramvay
 - Galata Köprüsü: üstünde balıkçılar, altında yürüyüş yolu ve lokantalar
-- Yalnız yaya geçidinden geçen yayalar, balık ekmek tekneleri, vapurlar, martılar
+- Yalnız yaya geçidinden geçen yayalar; Sultanahmet, Eminönü, Kapalıçarşı ve Galata çevresinde bayraklı rehberiyle gezen turist kafileleri
+- İskeleler arasında sefer yapan, yanaşıp kalkan vapurlar, peşlerinde martılar, balık ekmek tekneleri; martı ve düdük sesleri
 - Trafik lambaları, levhalar, sokak adı tabelaları
 - Kapalıçarşı: 90 sokağı, boyalı tonozları ve dükkânlarıyla içinde gezilir
 - Haritadaki 7.600'den fazla yerin gerçek adı: dükkân tabelaları, kurum levhaları, han yazıları

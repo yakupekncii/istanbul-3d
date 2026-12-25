@@ -115,7 +115,7 @@ async function kur() {
     su.userData.izle(kam.position); cephe.izle(kam.position); carsi.userData.izle?.(kam.position); kumeAyar(kam.position); gok.izle(oyun ? new THREE.Vector3(p.x, p.y, p.z) : kam.position);
     if (oyun) ui.guncelle(dt, p, arac ? araba.yon : kamera.yon, arac, araba, si);
     if (oyun) ui.ipucu(!arac && Math.hypot(yaya.x - araba.x, yaya.z - araba.z) < 3.6 ? '<b>E</b>Arabaya bin' : '');
-    ses?.guncelle(arac && oyun && !menu.acik, araba, g.gaz); ses?.sehir(oyun && !menu.acik, h.kiyiya(p.x, p.z) < 90);
+    ses?.guncelle(arac && oyun && !menu.acik, araba, g.gaz); ses?.sehir(oyun && !menu.acik, sahil.enMarti, -Math.sin(sahil.martiYon - kamera.yon) * 0.8);
     const c0 = performance.now(); post.render(); const c1 = performance.now(); olcum.cpu = olcum.cpu * 0.95 + (c1 - c0) * 0.05; render.backend.device?.queue.onSubmittedWorkDone().then(() => { olcum.gpu = olcum.gpu * 0.95 + (performance.now() - c1) * 0.05; }); fpsN++; fpsT += dt; if (fpsT > 0.5) { olcum.fps = Math.round(fpsN / fpsT); if (!$('fps').hidden) $('fps').textContent = `${olcum.fps} kare/sn · ${(render.info.render.triangles / 1e6).toFixed(1)} M üçgen · ${render.info.render.drawCalls} çizim`; fpsT = fpsN = 0; }
   }
   const menu = new Menu(SAATLER, (ad, d) => {
@@ -130,7 +130,7 @@ async function kur() {
   render.setAnimationLoop(kare);
   addEventListener('resize', () => { render.setSize(innerWidth, innerHeight); kam.aspect = innerWidth / innerHeight; kam.updateProjectionMatrix(); });
   const b = $('basla'); b.disabled = false; b.textContent = 'Sürmeye başla'; $('cubuk').style.opacity = 0;
-  const basla = () => { if (oyun) return; oyun = true; $('giris').classList.add('git'); $('gosterge').hidden = false; b.blur(); basildi.clear(); try { ses ||= new MotorSesi(); ses.duzey(menu.a.ses / 100); trafik.kornaCal = (o, d) => ses.korna(d); tram.zil = d => ses.zil(d); } catch { /* ses yoksa sessiz oyna */ } };
+  const basla = () => { if (oyun) return; oyun = true; $('giris').classList.add('git'); $('gosterge').hidden = false; b.blur(); basildi.clear(); try { ses ||= new MotorSesi(); ses.duzey(menu.a.ses / 100); trafik.kornaCal = (o, d) => ses.korna(d); tram.zil = d => ses.zil(d); sahil.duduk = d => { if (oyun && !menu.acik) ses.duduk(d); }; } catch { /* ses yoksa sessiz oyna */ } };
   b.onclick = basla; b.focus();
   // Geliştirme ve deneme için
   window.oyun = { kare, carsi, aoGuc, kose3, post, menu, tram, insan, sahil, trafik, isaret, cephe, h, carp, araba, yaya, kam, kamera, gok, su, render, sahne, olcum, basla, bin, in_, saat: a => saatAyarla(saatler.indexOf(a)), bak: (x, y, z, X, Y, Z) => { dondur = true; oyun = false; kam.position.set(x, y, z); kam.lookAt(X, Y, Z); }, birak: () => { dondur = false; oyun = true; } };
