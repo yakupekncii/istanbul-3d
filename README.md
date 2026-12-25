@@ -2,6 +2,9 @@
 
 Tarayıcıda çalışan, gerçek harita verisiyle kurulmuş açık kaynak bir İstanbul. Arabaya bin, in, yürü, şehri tanı.
 
+### ▶ [Oyunu tarayıcıda aç](https://yakupekncii.github.io/istanbul-3d/)
+Kurulum yok. Bilgisayarda, güncel Chrome ya da Edge ile aç; ilk açılış internet hızına göre biraz sürer.
+
 *An open-source 3D Istanbul in the browser, built from OpenStreetMap: drive, walk, explore. Contributions welcome, in Turkish or English.*
 
 ![Galata Köprüsü'nde T1 tramvayı](resim/tramvay.jpg)
