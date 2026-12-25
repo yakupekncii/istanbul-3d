@@ -3,7 +3,6 @@
 // Çıktı : public/harita/bolge.json + bolge.bin
 // Eksenler: x doğu, z güney, y yukarı. Birim metre.
 import fs from 'node:fs';
-import { PNG } from 'pngjs';
 import { BOLGE, KOPRULER, metre } from './bolge.mjs';
 import { birles, cikar, kesis, cokgen, kalinlastir, genislet, kirintisiz, sadelestir, yuzeyleriYap, halkaYaz } from './yuzey.mjs';
 import { carsiPlani, icte } from './carsi.mjs';
@@ -14,25 +13,12 @@ const yuvarla = (v, k = 10) => Math.round(v * k) / k;
 const [x0, z1] = metre(BOLGE.guney, BOLGE.bati);
 const [x1, z0] = metre(BOLGE.kuzey, BOLGE.dogu);
 
-// ---------- yükseklik karoları ----------
-const Z = 14, N = 2 ** Z;
-const karo = new Map();
-for (const f of fs.readdirSync(HAM)) {
-  const m = f.match(/^y_(\d+)_(\d+)\.png$/);
-  if (m) karo.set(m[1] + '_' + m[2], PNG.sync.read(fs.readFileSync(HAM + f)));
-}
+// ---------- yükseklik: binasız arazi modeli (desimetre) ----------
+const dtm = JSON.parse(fs.readFileSync(HAM + 'arazi.json', 'utf8'));
 function hamYukseklik(x, z) {
-  const lat = BOLGE.lat0 - z / BOLGE.mLat, lon = BOLGE.lon0 + x / BOLGE.mLon;
-  const r = lat * Math.PI / 180;
-  const px = (lon + 180) / 360 * N * 256 - 0.5;
-  const py = (1 - Math.asinh(Math.tan(r)) / Math.PI) / 2 * N * 256 - 0.5;
-  const oku = (i, j) => {
-    const k = karo.get((i >> 8) + '_' + (j >> 8));
-    if (!k) return 0;
-    const o = ((j & 255) * 256 + (i & 255)) * 4;
-    return k.data[o] * 256 + k.data[o + 1] + k.data[o + 2] / 256 - 32768;
-  };
-  const i = Math.floor(px), j = Math.floor(py), a = px - i, b = py - j;
+  const u = (BOLGE.lon0 + x / BOLGE.mLon - dtm.bati) / dtm.rx - 0.5, w = (BOLGE.lat0 - z / BOLGE.mLat - dtm.kuzey) / dtm.ry - 0.5;
+  const i = Math.floor(u), j = Math.floor(w), a = u - i, b = w - j;
+  const oku = (i, j) => Math.max(0, dtm.v[Math.max(0, Math.min(dtm.h - 1, j)) * dtm.w + Math.max(0, Math.min(dtm.w - 1, i))]) / 10;
   return (oku(i, j) * (1 - a) + oku(i + 1, j) * a) * (1 - b) + (oku(i, j + 1) * (1 - a) + oku(i + 1, j + 1) * a) * b;
 }
 
@@ -76,7 +62,29 @@ const smooth = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a
 const AA = 8, aw = Math.round((x1 - x0) / AA) + 1, ah = Math.round((z1 - z0) / AA) + 1;
 let arazi = new Float32Array(aw * ah);
 for (let j = 0; j < ah; j++) for (let i = 0; i < aw; i++) arazi[j * aw + i] = Math.max(RIHTIM, hamYukseklik(x0 + i * AA, z0 + j * AA));
-// Uydu verisi çatıları da içerir: önce açma (min sonra max) ile bina tepelerini sil, sonra yumuşat.
+// Büyük yapıların (cami, çarşı) çatısından modelde kalan tümsekleri sil: izin altı, çevresindeki zeminden doldurulur.
+{
+  const ortu = new Uint8Array(aw * ah), PAY = 18;
+  for (const o of osm) {
+    if (!o.tags?.building) continue;
+    for (const g of o.geometry ? [o.geometry] : (o.members || []).filter(m => m.role === 'outer' && m.geometry).map(m => m.geometry)) {
+      const p = g.map(q => metre(q.lat, q.lon)); let A = 0; for (let i = 1; i < p.length; i++) A += p[i - 1][0] * p[i][1] - p[i][0] * p[i - 1][1];
+      if (Math.abs(A) / 2 < 2000) continue;
+      const X = p.map(q => q[0]), Y = p.map(q => q[1]);
+      for (let j = Math.max(0, Math.floor((Math.min(...Y) - PAY - z0) / AA)); j < Math.min(ah, (Math.max(...Y) + PAY - z0) / AA); j++) for (let i = Math.max(0, Math.floor((Math.min(...X) - PAY - x0) / AA)); i < Math.min(aw, (Math.max(...X) + PAY - x0) / AA); i++) {
+        const x = x0 + i * AA, z = z0 + j * AA; let ic = false, en = Infinity;
+        for (let a = 0, b = p.length - 1; a < p.length; b = a++) {
+          const [ax, az] = p[a], [bx, bz] = p[b], dx = bx - ax, dz = bz - az;
+          if ((az > z) !== (bz > z) && x < dx * (z - az) / dz + ax) ic = !ic;
+          const s = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); en = Math.min(en, Math.hypot(x - ax - dx * s, z - az - dz * s));
+        }
+        if (ic || en < PAY) ortu[j * aw + i] = 1;
+      }
+    }
+  }
+  for (let n = 0; n < 600; n++) for (let j = 1; j < ah - 1; j++) for (let i = 1; i < aw - 1; i++) { const o = j * aw + i; if (ortu[o]) arazi[o] = (arazi[o - 1] + arazi[o + 1] + arazi[o - aw] + arazi[o + aw]) / 4; }
+}
+// Modelin hücre gürültüsünü yumuşat; kıyıda rıhtım kotuna in.
 function suz(src, r, f) {
   const ara = new Float32Array(src.length), son = new Float32Array(src.length);
   for (let j = 0; j < ah; j++) for (let i = 0; i < aw; i++) { const w = []; for (let k = -r; k <= r; k++) w.push(src[j * aw + Math.max(0, Math.min(aw - 1, i + k))]); ara[j * aw + i] = f(w); }
@@ -84,12 +92,10 @@ function suz(src, r, f) {
   return son;
 }
 const gauss = s => { const r = Math.ceil(s * 2.5), k = []; let t = 0; for (let i = -r; i <= r; i++) { const v = Math.exp(-i * i / (2 * s * s)); k.push(v); t += v; } return [r, w => w.reduce((a, v, i) => a + v * k[i], 0) / t]; };
-arazi = suz(arazi, 3, w => Math.min(...w));
-arazi = suz(arazi, 3, w => Math.max(...w));
 arazi = suz(arazi, ...gauss(3.2));
 for (let j = 0; j < ah; j++) for (let i = 0; i < aw; i++) {
   const d = kiyiOku(x0 + i * AA, z0 + j * AA), o = j * aw + i;
-  arazi[o] = RIHTIM + (arazi[o] - RIHTIM) * smooth(8, 90, d);
+  arazi[o] = RIHTIM + (arazi[o] - RIHTIM) * smooth(8, 45, d);
 }
 
 // ---------- yardımcılar ----------

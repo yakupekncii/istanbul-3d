@@ -62,7 +62,7 @@ export class Araba {
     this.x = kis(this.x, h.x0 + 30, h.x1 - 30); this.z = kis(this.z, h.z0 + 30, h.z1 - 30);
     // düşey
     if (this.y > zem + 0.12 || (this.havada && this.vy > 0)) { this.vy -= 9.81 * dt; this.y += this.vy * dt; this.havada = this.y > zem; } else this.havada = false;
-    if (!this.havada) { const yeni = zem; this.vy = kis((yeni - this.y) / dt, -9, 6); if (this.y < yeni || this.y - yeni < 0.12) this.y = yeni; }
+    if (!this.havada) { const yeni = zem; this.vy = kis((yeni - this.y) / dt, -9, Math.max(0, ileri * (yOn - yAr) / 2.8) + 0.4); if (this.y < yeni || this.y - yeni < 0.12) this.y = yeni; }
     if (this.y < -0.4) { this.suda += dt; this.vx *= 1 - 2 * dt; this.vz *= 1 - 2 * dt; } else { this.suda = 0; if (!this.havada && h.kiyiya(this.x, this.z) > 6 && V > 1 && h.yolBul(this.x, this.z, 0, 5)) this.guvenli = [this.x, this.z, this.yon]; }
     // gövde yaylanması
     const im = (iv || 0); this.dalis = yak(this.dalis, kis(-im * 0.0038, -0.035, 0.05), 7, dt); this.yalpa = yak(this.yalpa, kis(this.don * ileri * 0.0052, -0.07, 0.07), 6, dt);

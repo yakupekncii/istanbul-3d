@@ -1,5 +1,6 @@
-// Ham haritayı indirir: OpenStreetMap (Overpass) ve açık yükseklik karoları (Terrarium).
+// Ham haritayı indirir: OpenStreetMap (Overpass) ve binasız arazi modeli (GEDTM30).
 import fs from 'node:fs';
+import { fromUrl } from 'geotiff';
 import { BOLGE } from './bolge.mjs';
 
 const HAM = 'veri/ham/';
@@ -25,11 +26,10 @@ for (const u of ['https://overpass-api.de/api/interpreter', 'https://overpass.ku
 if (!tamam) { console.error('Harita indirilemedi, biraz sonra yeniden dene.'); process.exit(1); }
 }
 
-const N = 2 ** 14, kx = l => Math.floor((l + 180) / 360 * N);
-const ky = a => { const r = a * Math.PI / 180; return Math.floor((1 - Math.asinh(Math.tan(r)) / Math.PI) / 2 * N); };
-for (let i = kx(b - 0.002); i <= kx(d + 0.002); i++) for (let j = ky(k + 0.002); j <= ky(g - 0.002); j++) {
-  const r = await fetch(`https://s3.amazonaws.com/elevation-tiles-prod/terrarium/14/${i}/${j}.png`);
-  if (!r.ok) throw new Error('Yükseklik karosu alınamadı: ' + i + '/' + j);
-  fs.writeFileSync(`${HAM}y_${i}_${j}.png`, Buffer.from(await r.arrayBuffer()));
-}
-console.log('Yükseklik karoları hazır.');
+// Yükseklik: binaları ayıklanmış arazi modeli. Dünya dosyası çok büyük, yalnız bizim pencere okunur. Değerler desimetre.
+const tif = await (await fromUrl('https://s3.opengeohub.org/global/edtm/gedtm_rf_m_30m_s_20060101_20151231_go_epsg.4326.3855_v20250611.tif')).getImage(0);
+const [ox, oy] = tif.getOrigin(), [rx, ry] = tif.getResolution(), pay = 0.004;
+const i0 = Math.floor((b - pay - ox) / rx), i1 = Math.ceil((d + pay - ox) / rx), j0 = Math.floor((k + pay - oy) / ry), j1 = Math.ceil((g - pay - oy) / ry);
+const [v] = await tif.readRasters({ window: [i0, j0, i1, j1], samples: [0] });
+fs.writeFileSync(HAM + 'arazi.json', JSON.stringify({ bati: ox + i0 * rx, kuzey: oy + j0 * ry, rx, ry, w: i1 - i0, h: j1 - j0, v: Array.from(v) }));
+console.log('Arazi modeli hazır.');
