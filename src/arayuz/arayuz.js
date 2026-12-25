@@ -24,6 +24,9 @@ export class Arayuz {
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, S, S); g.save(); g.beginPath(); g.arc(R, R, R, 0, 7); g.clip(); g.fillStyle = '#163a4a'; g.fillRect(0, 0, S, S);
     g.translate(R, R * 1.2); g.rotate(yon - Math.PI); g.scale(z, z); g.drawImage(this.H, 0, 0, this.H.width, this.H.height, (this.h.x0 - p.x), (this.h.z0 - p.z), this.H.width / OL, this.H.height / OL);
     for (const y of this.yer) { const dx = y.x - p.x, dz = y.z - p.z; if (Math.hypot(dx, dz) > 420) continue; g.fillStyle = this.bulunan.has(y.ad) ? '#f0b45c' : '#ffffff'; g.beginPath(); g.arc(dx, dz, 6 / z, 0, 7); g.fill(); }
+    for (const k of this.iskele || []) { // vapur iskeleleri: uzaktaysa haritanın kenarında yönünü gösterir
+      const dx = k.kara[0] - p.x, dz = k.kara[1] - p.z, d = Math.hypot(dx, dz); if (d > 500) continue; const q = Math.min(1, R * 0.7 / z / (d || 1)); g.save(); g.translate(dx * q, dz * q); g.rotate(Math.PI - yon); g.scale(1 / z, 1 / z); g.fillStyle = '#e08a12'; g.beginPath(); g.arc(0, 0, 12, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(-8, 1); g.lineTo(8, 1); g.lineTo(5, 6); g.lineTo(-5, 6); g.fill(); g.fillRect(-4.5, -3, 9, 3); g.fillRect(-1, -7, 3, 4); g.restore();
+    }
     g.restore(); g.setTransform(1, 0, 0, 1, R, R * 1.2); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(0, -11); g.lineTo(8, 9); g.lineTo(0, 4); g.lineTo(-8, 9); g.fill();
     $('hizkutu').hidden = !arac; if (arac) { $('hiz').textContent = Math.round(Math.abs(a.hiz) * 3.6); $('vites').textContent = a.vites < 0 ? 'R' : a.vites; $('devir').style.transform = `scaleX(${a.devir.toFixed(3)})`; }
     this.t -= dt; if (this.t > 0) return; this.t = 0.3;

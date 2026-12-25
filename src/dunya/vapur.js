@@ -74,7 +74,7 @@ export function vapur() {
   { const z = Z(0.565, D3), oval = (r0, r1, y0, y1, renk) => { const g = new THREE.CylinderGeometry(r1, r0, y1 - y0, 28, 1, true).scale(0.72, 1, 1.18); g.translate(0, (y0 + y1) / 2, z - (y0 + y1 - 14.4) * 0.05); k.ekle(g, renk, 1); }, R = y => 2.15 - (y - 7.2) * 0.13; for (const [a, b, c] of [[7.2, 9, TURUNCU], [9, 11.3, BEYAZ], [11.3, 11.85, TURUNCU], [11.85, 12.1, 0x151515]]) oval(R(a), R(b), a, b, c); k.ekle(new THREE.CircleGeometry(R(12), 24).rotateX(-Math.PI / 2).scale(0.72, 1, 1.18).translate(0, 12.02, z - 0.48), 0x101010, 1).sil(0.24, 0.24, 0.7, 0, 12.3, z - 1.2, 0x1a1a1a, 1, 10).sil(0.24, 0.24, 0.7, 0, 12.3, z + 0.1, 0x1a1a1a, 1, 10).kutu(2.4, 1.1, 2.6, 0, 7.8, z - 3.4, TURUNCU, 1); }
   // filikalar ve matafora kolları
   for (const s of [1, -1]) { const u = 0.5, z = Z(u, D3), x = s * (B.w(u, D3) - 1.05), g = new THREE.SphereGeometry(1, 14, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2).scale(0.85, 0.95, 2.9).translate(x, 9.05, z); k.ekle(g, BEYAZ, 1).ekle(new THREE.SphereGeometry(1, 14, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(0.87, 0.38, 2.92).translate(x, 9.05, z), 0x7a4a2c, 1); for (const d of [-2.1, 2.1]) { o.cubuk([x - s * 1.1, D3, z + d], [x - s * 0.5, 10.4, z + d], 0.1, BEYAZ, 1, 6); o.cubuk([x - s * 0.5, 10.4, z + d], [x + s * 0.35, 10.5, z + d], 0.09, BEYAZ, 1, 6); o.cubuk([x, 10.45, z + d], [x, 9.1, z + d], 0.025, 0x3a332c, 1, 4); } }
-  for (const [u, x] of [[0.86, 1.9], [0.86, -1.9], [0.83, 0], [0.78, 2.6], [0.78, -2.6], [0.47, 1.2], [0.47, -1.2], [0.08, 0]]) o.manika(x, D3 + 0.1, Z(u, D3), 1, 0.24);
+  for (const [u, x] of [[0.86, 1.9], [0.86, -1.9], [0.83, 0], [0.78, 2.6], [0.78, -2.6], [0.47, 1.2], [0.47, -1.2]]) o.manika(x, D3 + 0.1, Z(u, D3), 1, 0.24);
   // ön güverte: ikiz ön direk, ırgat, demir gözü
   for (const s of [1, -1]) { const z = Z(0.905, D2); o.cubuk([s * 1.1, D2, z], [s * 1.1, 15.4, z - 1.3], 0.17, TURUNCU, 1, 9, 0.06); k.sil(0.28, 0.34, 0.8, s * 0.8, D2 + 0.4, Z(0.945, D2), 0x2a2c2d, 3, 10).kutu(0.05, 0.5, 0.9, s * (B.w(0.93, 4.95) + 0.03), 5, Z(0.93, 4.95), 0x141414, 1); const g = new THREE.SphereGeometry(0.42, 8, 6).scale(0.4, 1.1, 0.8).translate(s * (B.w(0.955, 2.9) + 0.05), 2.9, Z(0.955, 2.9)); k.ekle(g, 0x222425, 3); }
   // borda lastikleri
@@ -87,6 +87,23 @@ export function yolcular(kucuk, r) {
   const { L, W } = kucuk ? KUCUK : BUYUK, B = bicim(L, W, kucuk ? 4 : 6.3), l = [], y = kucuk ? 3.81 : 7.24, [a, b, gen] = kucuk ? [0.08, 0.56, 2.1] : [0.1, 0.46, 3.3]; const koy = (x, Y, z, yon, har) => l.push({ dx: x, dy: Y, dz: z, da: yon, har, faz: r() * 20, tohum: Math.floor(r() * 9000), sivil: 1 });
   for (let z = B.z(a, y); z < B.z(b, y); z += 1.7) for (const s of [1, -1]) for (let i = 0; i < Math.floor(gen / 0.75); i++) if (r() < 0.27) koy(s * (0.95 + i * 0.75), y, z + 0.06, 0, 'otur');
   const kenar = (u0, u1, Y, ic, n) => { for (let i = 0; i < n; i++) { const u = u0 + (u1 - u0) * (i + 0.2 + r() * 0.6) / n, s = r() < 0.5 ? 1 : -1; koy(s * (B.w(u, Y) - ic), Y, B.z(u, Y), s * Math.PI / 2 + (r() - 0.5) * 1.1, r() < 0.3 ? 'tel' : 'dur'); } }; if (kucuk) kenar(0.1, 0.58, y, 0.6, 4); else { kenar(0.05, 0.56, y, 0.62, 9); kenar(0.69, 0.79, 4.45, 0.6, 4); kenar(0.05, 0.11, 4.45, 0.6, 3); } return l;
+}
+
+// Üst güvertenin gezilen alanı (vapura göre): kenarı, bankları, bacası, filikaları ve tentesi
+export function guverte(kucuk) {
+  const { L, W } = kucuk ? KUCUK : BUYUK, B = bicim(L, W, kucuk ? 4 : 6.3), y = kucuk ? 3.81 : 7.24, Z = u => B.z(u, y), [a, b, gen] = kucuk ? [0.08, 0.56, 2.1] : [0.1, 0.46, 3.3], z0 = Z(0.03) + 0.3, z1 = Z(kucuk ? 0.59 : 0.57) - 0.35, kutu = [];
+  for (let z = Z(a); z < Z(b); z += 1.7) for (const s of [1, -1]) kutu.push([Math.min(s * 0.55, s * (gen + 0.55)), z - 0.25, Math.max(s * 0.55, s * (gen + 0.55)), z + 0.21, 0.9]);
+  if (!kucuk) { const f = Z(0.565); kutu.push([-1.65, f - 4.8, 1.65, f + 3, 5]); for (const s of [1, -1]) { const x = s * (B.w(0.5, 7.1) - 1.05); kutu.push([x - 0.95, Z(0.5) - 2.95, x + 0.95, Z(0.5) + 2.95, 2.9]); } for (const [u, x] of [[0.47, 1.2], [0.47, -1.2]]) { const z = Z(u); kutu.push([x - 0.4, z - 0.4, x + 0.4, z + 0.4, 1.3]); } }
+  const kosk = [-W / 2, Z(kucuk ? 0.62 : 0.6), W / 2, Z(0.9), 3.2], T = kucuk ? [Z(0.06), Z(0.58), 6.06] : [Z(0.12), Z(0.4), 9.55], u = z => (z + L / 2) / (Z(1) + L / 2);
+  return { y, tente: z => z > T[0] - 0.4 && z < T[1] + 0.4 ? T[2] : null, bas: [0, Z(a) - 1.1],
+    // istenen yeri gezilebilir yere iter
+    yer(x, z, yolcu = [], r = 0.28) {
+      for (const [a0, b0, a1, b1] of kutu) if (x > a0 - r && x < a1 + r && z > b0 - r && z < b1 + r) { const d = [x - a0 + r, a1 + r - x, z - b0 + r, b1 + r - z], m = d.indexOf(Math.min(...d)); if (m === 0) x = a0 - r; else if (m === 1) x = a1 + r; else if (m === 2) z = b0 - r; else z = b1 + r; }
+      for (const o of yolcu) if (o.har !== 'otur' && Math.abs(o.dy - y) < 0.5) { const ex = x - o.dx, ez = z - o.dz, d = Math.hypot(ex, ez); if (d < 0.5 && d > 0.01) { x += ex / d * (0.5 - d); z += ez / d * (0.5 - d); } }
+      z = Math.max(z0, Math.min(z1, z)); const w = Math.max(0.2, B.w(u(z), y) - 0.42); return [Math.max(-w, Math.min(w, x)), z];
+    },
+    // kameranın önünde baca, filika ya da köşk varsa kaçıncı metrede
+    isin(x, h, z, dx, dy, dz, en) { for (let t = 0.3; t < en; t += 0.15) { const X = x + dx * t, Z_ = z + dz * t, H = h + dy * t; if (H < y + 0.25) return t; for (const [a0, b0, a1, b1, k] of [kosk, ...kutu]) if (k > 1.2 && H < y + k && X > a0 && X < a1 && Z_ > b0 && Z_ < b1) return t; } return en; } };
 }
 
 // Haliç ve kısa hat motoru: tek kapalı kat, üstü tenteli açık güverte

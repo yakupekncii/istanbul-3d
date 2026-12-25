@@ -20,9 +20,13 @@ export class Yaya {
     this.x = this.y = this.z = 0; this.yon = 0; this.v = 0; this.vy = 0; this.yerde = true; this.suruyor = false; this.w = { dur: 1 };
   }
   koy(x, z, yon) { this.x = x; this.z = z; this.yon = yon; this.y = this.h.ayak(x, z); this.v = this.vy = 0; }
+  // Vapur güvertesi: yer vapura göre tutulur, vapur yürüyünce oyuncu da onunla gider
+  gemiyeBin(v, G) { [this.gx, this.gz] = G.yer(...G.bas, v.yol); this.gemi = { v, G }; this.gy = 0; this.vy = this.v = 0; this.yerde = true; this.ga = v.a; this.yon = v.a; this.gemiIzle(); }
+  gemiIzle() { const { v, G } = this.gemi, e = v.M.elements, x = this.gx, y = G.y + this.gy, z = this.gz, da = (v.a - this.ga + Math.PI * 5) % (Math.PI * 2) - Math.PI; this.ga = v.a; this.yon += da; this.x = e[0] * x + e[4] * y + e[8] * z + e[12]; this.y = e[1] * x + e[5] * y + e[9] * z + e[13]; this.z = e[2] * x + e[6] * y + e[10] * z + e[14]; return da; }
   adim(dt, g, kamYon, zipla) {
     const L = Math.min(1, Math.hypot(g.x, g.y)), hedef = L * (g.kos ? 5.2 : 1.45 + (L > 0.99 && g.jog ? 1.4 : 0)); this.v = yak(this.v, hedef, hedef > this.v ? 7 : 11, dt);
     if (L > 0.05) { const a = kamYon + Math.atan2(-g.x, g.y); let d = (a - this.yon + Math.PI * 3) % (Math.PI * 2) - Math.PI; this.yon += d * (1 - Math.exp(-11 * dt)); }
+    if (this.gemi) { const { v, G } = this.gemi, a = this.yon - v.a; [this.gx, this.gz] = G.yer(this.gx + Math.sin(a) * this.v * dt, this.gz + Math.cos(a) * this.v * dt, v.yol); if (this.yerde && zipla) { this.vy = 4.2; this.yerde = false; } if (!this.yerde) { this.vy -= 11 * dt; this.gy += this.vy * dt; if (this.gy <= 0) { this.gy = this.vy = 0; this.yerde = true; } } return; }
     const ex = this.x, ez = this.z; this.x += Math.sin(this.yon) * this.v * dt; this.z += Math.cos(this.yon) * this.v * dt;
     const r = this.c.daire(this.x, this.z, 0.36, this.y + 0.5); if (r) { this.x += r[0]; this.z += r[1]; if (this.c.isin(ex, this.y + 0.5, ez, this.x, this.y + 0.5, this.z) < 1) { this.x = ex; this.z = ez; } }
     const tr = this.trafik?.it(this.x, this.z, 0.36, this.y); if (tr) { this.x += tr[0]; this.z += tr[1]; }

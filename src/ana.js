@@ -59,7 +59,7 @@ async function kur() {
   const araba = new Araba(await paketSoz, h, carp); sahne.add(araba.kok); araba.isikEkle();
   const yaya = new Yaya(yy, h, carp); sahne.add(yaya.kok); yaya.kok.visible = true;
   araba.trafik = yaya.trafik = trafik;
-  const kamera = new Kamera(kam, h, carp), ui = new Arayuz(h); fareKur(tuval);
+  const kamera = new Kamera(kam, h, carp), ui = new Arayuz(h); ui.iskele = sahil.isk; fareKur(tuval);
 
   // Başlangıç: Eminönü, Galata Köprüsü'nün ayağı
   const [bx, bz] = metre(h.geo, 41.01815, 28.97196), [hx, hz] = metre(h.geo, 41.0205, 28.97365);
@@ -82,12 +82,22 @@ async function kur() {
   await saatAyarla(si); ilerle(0.97); await nefes();
 
   let arac = true, oyun = false, ses = null, sonra = 0, birik = 0, on = performance.now(), fpsT = 0, fpsN = 0, girisT = 0, kurtar = false;
-  const oturt = () => { yaya.suruyor = true; yaya.kok.visible = false; };
+  const oturt = () => { yaya.gemi = null; yaya.suruyor = true; yaya.kok.visible = false; };
   oturt();
   const bin = () => { arac = true; oturt(); kamera.ilk = false; };
   const in_ = () => {
     if (Math.abs(araba.hiz) > 4) return; const S = Math.sin(araba.yon), C = Math.cos(araba.yon);
     for (const [y, f] of [[1.75, 0], [-1.75, 0], [0, -3.2], [0, 3.2]]) { const x = araba.x + C * y + S * f, z = araba.z - S * y + C * f; if (carp.daire(x, z, 0.4) || h.yuzey(x, z) < 0) continue; arac = false; yaya.kok.visible = true; yaya.suruyor = false; yaya.koy(x, z, araba.yon); return; }
+  };
+  // Vapur: iskelede bin, denizde güvertede gez, karşıda in. Beklemek ya da yolu izlemek istemeyen zamanı sarar.
+  const dk = s => s < 90 ? `${Math.max(5, Math.round(s / 5) * 5)} sn` : `${Math.round(s / 60)} dk`;
+  const vapurE = () => {
+    const G = yaya.gemi; if (G) { const { v } = G; if (v.bek > 0) isinla(() => { const i = v.isk[sahil.durak(v)]; yaya.gemi = null; yaya.koy(...i.kara, Math.atan2(i.nx, i.nz)); kamera.yon = yaya.yon; }); else isinla(() => { sahil.sar(() => v.bek > 0, kam.position); v.bek = Math.max(v.bek, 30); }); return; }
+    const i = sahil.yakinIskele(yaya.x, yaya.z); if (!i) return; const v = sahil.bagli(i); if (v) v.bek = Math.max(v.bek, 5); isinla(() => { const w = sahil.bagli(i); if (!w) { sahil.sar(() => sahil.bagli(i), kam.position); const n = sahil.bagli(i); if (n) n.bek = Math.max(n.bek, 25); return; } yaya.gemiyeBin(w, sahil.guv[w.s < 1 ? 1 : 0]); kamera.yon = w.a; w.bek = Math.min(w.bek, 5); });
+  };
+  const vapurIpucu = () => {
+    if (yaya.gemi) { const { v } = yaya.gemi, s = sahil.sonraki(v); return v.bek > 0 ? `<b>E</b>Vapurdan in${v.isk.length > 1 ? ': ' + v.isk[sahil.durak(v)].ad : ''}` : `<b>E</b>Yolu atla, ${v.isk.length > 1 ? s.isk.ad : 'iskeleye'} ${dk(s.sn)}`; }
+    const i = sahil.yakinIskele(yaya.x, yaya.z); if (!i) return ''; const v = sahil.bagli(i); if (!v) return '<b>E</b>Vapuru bekle'; const s = sahil.sonraki(v); return `<b>E</b>Vapura bin: ${v.isk.length > 1 ? s.isk.ad : i.ad}, ${dk(s.sn)}`;
   };
   const isinla = async f => { if (kurtar) return; kurtar = true; $('perde').classList.add('acik'); await new Promise(r => setTimeout(r, 380)); f(); kamera.ilk = true; $('perde').classList.remove('acik'); kurtar = false; };
   const yolaKoy = () => { const [x, z, y] = araba.guvenli; let en = null, ed = 1e9; for (const r of h.yollar) if (r.s <= 4) for (let i = 2; i < r.p.length; i += 2) { const mx = (r.p[i] + r.p[i - 2]) / 2, mz = (r.p[i + 1] + r.p[i - 1]) / 2, d = Math.hypot(mx - x, mz - z); if (d < ed && !carp.daire(mx, mz, 1.6) && h.yuzey(mx, mz) > 0) { ed = d; en = [mx, mz, Math.atan2(r.p[i] - r.p[i - 2], r.p[i + 1] - r.p[i - 1])]; } } if (ed < 3 || !en) araba.koy(x, z, y); else araba.koy(...en); };
@@ -97,7 +107,7 @@ async function kur() {
     if (basildi.has('Escape')) { basildi.clear(); if (menu.acik) devam(); else if (oyun) dur(); } if (navigator.getGamepads && !oyun && menu.acik) oku();
     const dt = menu.acik ? 0 : Math.max(0, Math.min(0.1, (t - on) / 1000)); on = t; if (menu.acik) fare.dx = fare.dy = fare.teker = 0; const g = oyun && !menu.acik ? oku() : { x: 0, y: 0, gaz: 0, fren: 0, el: 0, kos: 0 };
     if (oyun && !menu.acik) {
-      if (basildi.has('KeyE')) { if (arac) in_(); else if (Math.hypot(yaya.x - araba.x, yaya.z - araba.z) < 3.6) bin(); }
+      if (basildi.has('KeyE')) { if (arac) in_(); else if (Math.hypot(yaya.x - araba.x, yaya.z - araba.z) < 3.6 && !yaya.gemi) bin(); else vapurE(); }
       if (basildi.has('KeyT')) menu.ayarla('saat', saatler[(si + 1) % saatler.length]);
       if (basildi.has('KeyH') && arac) ses?.korna(0);
       if (basildi.has('KeyR')) isinla(() => { if (!arac) bin(); yolaKoy(); });
@@ -107,14 +117,14 @@ async function kur() {
     while (birik >= H) { birik -= H; araba.adim(H, arac ? g : { x: 0, gaz: 0, fren: 0, el: 1 }); if (!arac) { yaya.adim(H, g, kamera.yon, zip); zip = false; } }
     if (araba.suda > 1.1) isinla(() => araba.koy(...araba.guvenli)); if (!arac && yaya.y < -1.2) isinla(() => yaya.koy(araba.x + Math.cos(araba.yon) * 1.75, araba.z - Math.sin(araba.yon) * 1.75, araba.yon));
     if (araba.carpma > 0.99 && kamera.titre < 0.5) kamera.titre = 1;
-    isaret.guncelle(dt); { const S = Math.sin(araba.yon), C = Math.cos(araba.yon), V = Math.abs(araba.hiz), od = oyun ? (arac ? araba : yaya) : kam.position, en = [1.2, -1.2].map(o => ({ x: araba.x + S * o, z: araba.z + C * o, y: araba.y, r: 1.1, dx: S, dz: C, v: V, oyuncu: arac })); if (!arac) en.push({ x: yaya.x, z: yaya.z, y: yaya.y, r: 0.6, dx: Math.sin(yaya.yon), dz: Math.cos(yaya.yon), v: yaya.v, oyuncu: 1 }); const eng = [...en]; if (dt) { insan.guncelle(Math.min(dt, 0.05), od, [{ x: araba.x, z: araba.z, a: araba.yon, v: V }, ...trafik.l]); eng.push(...insan.yolda); tram.guncelle(Math.min(dt, 0.05), od, en); for (const v of tram.l) for (const q of v.par) for (const s of [-2.1, 0, 2.1]) eng.push({ x: q.x + Math.sin(q.a) * s, z: q.z + Math.cos(q.a) * s, y: q.y, r: 1.4, dx: Math.sin(q.a), dz: Math.cos(q.a), v: q.v }); trafik.guncelle(Math.min(dt, 0.05), od, eng); } insan.bakis = oyun ? { kam: kam.position, bas: od } : null; sahil.guncelle(dt, kam.position); insan.ciz(od); tram.ciz(kam.position); trafik.ciz(kam.position, dt); }
+    isaret.guncelle(dt); { const S = Math.sin(araba.yon), C = Math.cos(araba.yon), V = Math.abs(araba.hiz), od = oyun ? (arac ? araba : yaya) : kam.position, en = [1.2, -1.2].map(o => ({ x: araba.x + S * o, z: araba.z + C * o, y: araba.y, r: 1.1, dx: S, dz: C, v: V, oyuncu: arac })); if (!arac) en.push({ x: yaya.x, z: yaya.z, y: yaya.y, r: 0.6, dx: Math.sin(yaya.yon), dz: Math.cos(yaya.yon), v: yaya.v, oyuncu: 1 }); const eng = [...en]; if (dt) { insan.guncelle(Math.min(dt, 0.05), od, [{ x: araba.x, z: araba.z, a: araba.yon, v: V }, ...trafik.l]); eng.push(...insan.yolda); tram.guncelle(Math.min(dt, 0.05), od, en); for (const v of tram.l) for (const q of v.par) for (const s of [-2.1, 0, 2.1]) eng.push({ x: q.x + Math.sin(q.a) * s, z: q.z + Math.cos(q.a) * s, y: q.y, r: 1.4, dx: Math.sin(q.a), dz: Math.cos(q.a), v: q.v }); trafik.guncelle(Math.min(dt, 0.05), od, eng); } insan.bakis = oyun ? { kam: kam.position, bas: od } : null; sahil.guncelle(dt, kam.position); if (yaya.gemi) kamera.yon += yaya.gemiIzle(); insan.ciz(od); tram.ciz(kam.position); trafik.ciz(kam.position, dt); }
     araba.ciz(dt, arac && (g.fren > 0 && araba.hiz > 0.5 || g.el > 0), gece.value > 0.2); yaya.canlandir(dt);
     const p = arac ? araba : yaya;
     if (oyun) kamera.izle(dt, p, p.yon, arac ? araba.hiz : 0, arac);
     else if (!dondur) { girisT += dt; const a = girisT * 0.018 - 0.35; kam.position.set(-60 + Math.sin(a) * 60, 30, 95 + Math.cos(a) * 40); kam.lookAt(60, 34, -560); }
     su.userData.izle(kam.position); cephe.izle(kam.position); carsi.userData.izle?.(kam.position); kumeAyar(kam.position); gok.izle(oyun ? new THREE.Vector3(p.x, p.y, p.z) : kam.position);
     if (oyun) ui.guncelle(dt, p, arac ? araba.yon : kamera.yon, arac, araba, si);
-    if (oyun) ui.ipucu(!arac && Math.hypot(yaya.x - araba.x, yaya.z - araba.z) < 3.6 ? '<b>E</b>Arabaya bin' : '');
+    if (oyun) ui.ipucu(!arac && Math.hypot(yaya.x - araba.x, yaya.z - araba.z) < 3.6 && !yaya.gemi ? '<b>E</b>Arabaya bin' : arac ? '' : vapurIpucu());
     ses?.guncelle(arac && oyun && !menu.acik, araba, g.gaz); ses?.sehir(oyun && !menu.acik, sahil.enMarti, -Math.sin(sahil.martiYon - kamera.yon) * 0.8);
     const c0 = performance.now(); post.render(); const c1 = performance.now(); olcum.cpu = olcum.cpu * 0.95 + (c1 - c0) * 0.05; render.backend.device?.queue.onSubmittedWorkDone().then(() => { olcum.gpu = olcum.gpu * 0.95 + (performance.now() - c1) * 0.05; }); fpsN++; fpsT += dt; if (fpsT > 0.5) { olcum.fps = Math.round(fpsN / fpsT); if (!$('fps').hidden) $('fps').textContent = `${olcum.fps} kare/sn · ${(render.info.render.triangles / 1e6).toFixed(1)} M üçgen · ${render.info.render.drawCalls} çizim`; fpsT = fpsN = 0; }
   }
