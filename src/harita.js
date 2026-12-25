@@ -1,11 +1,12 @@
 // Haritayı yükler ve "burada zemin kaç metre, deniz mi, köprü mü" sorularını yanıtlar.
 export async function haritaYukle(ilerle = () => {}) {
-  const [j, b, y] = await Promise.all([
+  const [j, b, y, ad] = await Promise.all([
     fetch('./harita/bolge.json').then(r => r.json()),
     fetch('./harita/bolge.bin').then(r => r.arrayBuffer()),
     fetch('./harita/yuzey.bin').then(r => r.arrayBuffer()),
+    fetch('./harita/isim.json').then(r => r.json()),
   ]);
-  ilerle();
+  ilerle(); j.isimler = ad;
   return new Harita(j, b, y);
 }
 
@@ -29,7 +30,7 @@ export class Harita {
       k.L = L;
     }
     this.korIz = new Map(); for (const k of this.koridor) for (let i = Math.floor((Math.min(k[0], k[2]) - k[4]) / 16); i <= (Math.max(k[0], k[2]) + k[4]) / 16; i++) for (let j = Math.floor((Math.min(k[1], k[3]) - k[4]) / 16); j <= (Math.max(k[1], k[3]) + k[4]) / 16; j++) { const n = i * 100003 + j; (this.korIz.get(n) || this.korIz.set(n, []).get(n)).push(k); }
-    this._kaldirimIsle(); this._galataKur();
+    this.kal = this._iz(['bordur', 'kaldirim']); this.yay = this._iz(['yaya', 'carsi']); this._galataKur(); this._carsiKur();
     // Rıhtımdaki küçük yapılar iskele ve büfe: tek katlı
     for (const b of this.binalar) if (b.t !== 1 && b.t !== 4 && b.h > 4.6) { const p = b.p, n = p.length; let A = 0, x = 0, z = 0; for (let i = 0; i < n; i += 2) { const k = (i + 2) % n; A += p[i] * p[k + 1] - p[k] * p[i + 1]; x += p[i] * 2 / n; z += p[i + 1] * 2 / n; } if (Math.abs(A) / 2 < 1100 && this.kiyiya(x, z) < 34 && z > -60 && z < 330) b.h = 4.6; }
   }
@@ -81,16 +82,29 @@ export class Harita {
   // y yüksekliğindeki biri alt katta mı
   altta(x, z, y) { if (y === undefined) return null; const a = this.altKat(x, z); if (a === null) return null; const k = this.kopru(x, z); return k === null ? (y < a + 2.2 ? a : null) : y < k - 1.6 ? a : null; }
 
-  // Kaldırım izi: yarım metrelik ızgarada "burası yüksek mi"
-  _kaldirimIsle() {
-    const H = 0.5, w = this.kw = Math.ceil((this.x1 - this.x0) / H) + 1, n = Math.ceil((this.z1 - this.z0) / H) + 1, M = this.kal = new Uint8Array((w * n >> 3) + 1);
-    for (const ad of ['bordur', 'kaldirim']) for (const t of this.karolar(ad)) for (let k = 0; k < t.i.length; k += 3) {
+  // Kapalıçarşı sokakları: { p, w, hs, r: tonozun yüksekliği, par, L, acik }
+  _carsiKur() {
+    const c = this.carsi; if (!c) return; let a = 1e9, b = -1e9, d = 1e9, e = -1e9; for (let i = 0; i < c.dis.length; i += 2) { a = Math.min(a, c.dis[i]); b = Math.max(b, c.dis[i]); d = Math.min(d, c.dis[i + 1]); e = Math.max(e, c.dis[i + 1]); } c.kutu = [a, d, b, e];
+    c.sokak.forEach((s, no) => { s.no = no; s.r = s.w * 0.4; s.par = []; let L = 0; const p = s.p; for (let i = 2; i < p.length; i += 2) { const dx = p[i] - p[i - 2], dz = p[i + 1] - p[i - 1], l = Math.hypot(dx, dz); if (l < 0.01) continue; s.par.push({ ax: p[i - 2], az: p[i - 1], dx: dx / l, dz: dz / l, l, bas: L }); L += l; } s.L = L; });
+  }
+  carsida(x, z) { const c = this.carsi; if (!c || x < c.kutu[0] || x > c.kutu[2] || z < c.kutu[1] || z > c.kutu[3]) return false; const P = c.dis; let k = false; for (let i = 0, j = P.length - 2; i < P.length; j = i, i += 2) if ((P[i + 1] > z) !== (P[j + 1] > z) && x < (P[j] - P[i]) * (z - P[i + 1]) / (P[j + 1] - P[i + 1]) + P[i]) k = !k; return k; }
+  // Sokağın eksenine göre yer: d yana uzaklık, t baştan uzaklık, u uçlara kalan
+  carsiYer(s, x, z) { let en = null; s.par.forEach((q, i) => { const px = x - q.ax, pz = z - q.az, t = px * q.dx + pz * q.dz, son = i === s.par.length - 1, k = Math.max(i ? 0 : -1e9, Math.min(son ? 1e9 : q.l, t)), d = Math.hypot(px - q.dx * k, pz - q.dz * k), kk = Math.max(0, Math.min(q.l, t)), dc = Math.hypot(px - q.dx * kk, pz - q.dz * kk); if (!en || dc < en.dc) en = { d, dc, t: q.bas + k, u: Math.min(q.bas + k, s.L - q.bas - k), x: q.ax + q.dx * k, z: q.az + q.dz * k, q }; }); return en; }
+  // Üstü örtülü çarşı sokağındaysa tavanın yüksekliği, değilse null
+  carsiTavan(x, z) { const c = this.carsi; if (!c || x < c.kutu[0] - 2 || x > c.kutu[2] + 2 || z < c.kutu[1] - 2 || z > c.kutu[3] + 2) return null; let en = null; for (const s of c.sokak) { if (s.acik) continue; const e = this.carsiYer(s, x, z), W = s.w / 2; if (e.d > W || e.u < -0.1) continue; const y = this.zemin(e.x, e.z) + 0.05 + s.hs + s.r * Math.sqrt(1 - (e.d / W) ** 2); if (en === null || y > en) en = y; } return en; }
+
+  // Yarım metrelik ızgarada yüzey izi: kaldırım (yüksek) ve yaya sokakları
+  _iz(adlar) {
+    const H = 0.5, w = this.kw = Math.ceil((this.x1 - this.x0) / H) + 1, n = Math.ceil((this.z1 - this.z0) / H) + 1, M = new Uint8Array((w * n >> 3) + 1);
+    for (const ad of adlar) for (const t of this.karolar(ad)) for (let k = 0; k < t.i.length; k += 3) {
       const X = [], Z = []; for (let q = 0; q < 3; q++) { const o = t.i[k + q] * 2; X.push((t.x + t.p[o] / 100 - this.x0) / H); Z.push((t.z + t.p[o + 1] / 100 - this.z0) / H); }
       const f = (a, b, x, z) => (X[b] - X[a]) * (z - Z[a]) - (Z[b] - Z[a]) * (x - X[a]);
       for (let j = Math.ceil(Math.min(...Z)); j <= Math.max(...Z); j++) for (let i = Math.ceil(Math.min(...X)); i <= Math.max(...X); i++) { const a = f(0, 1, i, j), b = f(1, 2, i, j), c = f(2, 0, i, j); if ((a >= 0 && b >= 0 && c >= 0) || (a <= 0 && b <= 0 && c <= 0)) { const o = j * w + i; M[o >> 3] |= 1 << (o & 7); } }
     }
+    return M;
   }
   kaldirimda(x, z) { const o = Math.round((z - this.z0) * 2) * this.kw + Math.round((x - this.x0) * 2); return (this.kal[o >> 3] >> (o & 7)) & 1; }
+  yayada(x, z) { const o = Math.round((z - this.z0) * 2) * this.kw + Math.round((x - this.x0) * 2); return (this.yay[o >> 3] >> (o & 7)) & 1; }
   karolar(ad) { return this.yuzeyler[ad].map(([x, z, p, np, i, ni]) => ({ x, z, p: new Uint16Array(this.yuz, p, np), i: np < 131000 ? new Uint16Array(this.yuz, i, ni) : new Uint32Array(this.yuz, i, ni) })); }
   halkalar([yer, boylar]) { let o = yer; return boylar.map(n => { const a = new Int32Array(this.yuz, o, n); o += n * 4; return a; }); }
 

@@ -9,9 +9,10 @@ Tarayıcıda çalışan, gerçek harita verisiyle kurulmuş açık kaynak bir İ
 | | |
 | - | - |
 | ![Galata Köprüsü](resim/galata-koprusu.jpg) | ![Köprünün altındaki yürüyüş yolu](resim/kopru-alti.jpg) |
+| ![Kapalıçarşı](resim/kapalicarsi.jpg) | ![Beyazıt Kapısı](resim/beyazit-kapisi.jpg) |
 | ![Eminönü'nde otobüs](resim/otobus.jpg) | ![Gece Eminönü durağı](resim/gece.jpg) |
 
-**Şu anki bölge:** Galata, Karaköy, Eminönü, Sarayburnu (yaklaşık 3,1 x 3,7 km, 13.700 bina, 4.100 yol).
+**Şu anki bölge:** Galata, Karaköy, Eminönü, Kapalıçarşı, Sarayburnu (yaklaşık 3,1 x 3,7 km, 13.700 bina, 5.800 yol parçası).
 
 ## Çalıştır
 Node 22 ya da üstü gerekir.
@@ -43,13 +44,15 @@ Esc menüsünden günün saati, görüntü kalitesi, trafik yoğunluğu, ses ve 
 - Galata Köprüsü: üstünde balıkçılar, altında yürüyüş yolu ve lokantalar
 - Yalnız yaya geçidinden geçen yayalar, balık ekmek tekneleri, vapurlar, martılar
 - Trafik lambaları, levhalar, sokak adı tabelaları
+- Kapalıçarşı: 90 sokağı, boyalı tonozları ve dükkânlarıyla içinde gezilir
+- Haritadaki 7.600'den fazla yerin gerçek adı: dükkân tabelaları, kurum levhaları, han yazıları
 
 En ayrıntılı işlenen yer Eminönü Meydanı ile Galata Köprüsü çevresi.
 
 ## Neyi gerçek, neyi temsili?
-- **Gerçek:** sokaklar ve adları, bina izleri, kıyı çizgisi, tepeler, köprülerin yeri.
+- **Gerçek:** sokaklar ve adları, haritada kayıtlı dükkân ve kurum adları, Kapalıçarşı'nın sokak planı, bina izleri, kıyı çizgisi, tepeler, köprülerin yeri.
 - **Tahmini:** bina yüksekliklerinin çoğu. OpenStreetMap'te kat sayısı olan bina az.
-- **Temsili:** trafiğin akışı, ışık süreleri, levhaların yeri, tramvay saatleri, cepheler, dükkân adları, camilerin ayrıntısı. Simge yapıların gerçek modelleri henüz yok.
+- **Temsili:** trafiğin akışı, ışık süreleri, levhaların yeri, tramvay saatleri, cepheler, haritada adı olmayan dükkânların tabelaları, Kapalıçarşı'nın ölçüleri ve süslemeleri, camilerin ayrıntısı. Simge yapıların gerçek modelleri henüz yok.
 
 ## Kod
 | Yer | Ne |

@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import { PNG } from 'pngjs';
 import { BOLGE, KOPRULER, metre } from './bolge.mjs';
 import { birles, cikar, kesis, cokgen, kalinlastir, genislet, kirintisiz, sadelestir, yuzeyleriYap, halkaYaz } from './yuzey.mjs';
+import { carsiPlani, icte } from './carsi.mjs';
 
 const HAM = 'veri/ham/';
 const osm = JSON.parse(fs.readFileSync(HAM + 'osm.json', 'utf8')).elements;
@@ -145,12 +146,24 @@ for (const o of osm) {
   }
 }
 
+// ---------- Kapalıçarşı ve bina altından geçen pasajlar ----------
+const carsi = carsiPlani(osm, metre), gecitli = o => o.tags.tunnel === 'building_passage' && ['pedestrian', 'footway', 'steps'].includes(o.tags.highway);
+{
+  const kes = osm.filter(o => o.type === 'way' && o.tags?.highway && gecitli(o) && !carsi?.icteki.has(o.id)).filter(o => { const p = cizgi(o); let L = 0; p.forEach((q, i) => { if (i) L += Math.hypot(q[0] - p[i - 1][0], q[1] - p[i - 1][1]); }); o.L = L; return o.tags.name || L > 12; });
+  const alanlar = [...kes.map(o => ({ a: kalinlastir([duz(cizgi(o))], 3.4), eski: 0 })), ...(carsi ? [{ a: carsi.D, eski: 1 }] : [])]; let sayac = 0;
+  for (let i = binalar.length - 1; i >= 0; i--) { const b = binalar[i], bx = b.p.filter((_, k) => !(k & 1)), bz = b.p.filter((_, k) => k & 1);
+    if (carsi && (icte(carsi.dis, bx.reduce((s, v) => s + v, 0) / bx.length, bz.reduce((s, v) => s + v, 0) / bz.length))) { const A = Math.abs(alan(bx.map((x, k) => [x, bz[k]]))); if (kesis([cokgen(b.p)], carsi.alan).length || A < 250) { binalar.splice(i, 1); continue; } }
+    let P = [cokgen(b.p)], oldu = false; for (const { a, eski } of alanlar) { if (!eski && [1, 2, 4].includes(b.t)) continue; if (!kesis(P, a).length) continue; P = cikar(P, a); oldu = true; } if (!oldu) continue; sayac++;
+    binalar.splice(i, 1, ...halkaYaz(sadelestir(P)).map(q => ({ ...b, p: q.map(v => yuvarla(v / 100)) })).filter(q => { const l = []; for (let k = 0; k < q.p.length; k += 2) l.push([q.p[k], q.p[k + 1]]); return Math.abs(alan(l)) > 9; })); }
+  console.log('pasaj', kes.length, 'açılan bina', sayac, 'çarşı sokağı', carsi?.veri.sokak.length);
+}
+
 // ---------- yollar ----------
 const SINIF = { trunk: [0, 3.2], motorway: [0, 3.4], primary: [0, 3.15], secondary: [1, 3.1], tertiary: [2, 3.05], residential: [3, 0], unclassified: [3, 0], living_street: [4, 0], service: [5, 0], pedestrian: [6, 0], footway: [7, 0], path: [7, 0], cycleway: [7, 0], steps: [8, 0] };
 const SABIT = [0, 0, 0, 5.4, 4.4, 3.6, 5, 2.2, 2.6];
 const sinifi = t => SINIF[t.highway.replace('_link', '')];
 const altMi = t => t.tunnel === 'yes' && sayi(t.layer) < 0 && sinifi(t)[0] < 3;
-const yolHam = osm.filter(o => o.type === 'way' && o.tags?.highway && o.tags.area !== 'yes' && sinifi(o.tags) && o.geometry.length > 1 && (altMi(o.tags) || !['yes', 'building_passage'].includes(o.tags.tunnel)));
+const yolHam = osm.filter(o => o.type === 'way' && o.tags?.highway && o.tags.area !== 'yes' && sinifi(o.tags) && o.geometry.length > 1 && (altMi(o.tags) || o.tags.tunnel !== 'yes' && (o.tags.tunnel !== 'building_passage' || gecitli(o))));
 const dugum = new Map(); // düğümden çıkan araç yolu kolu sayısı
 for (const o of yolHam) if (sinifi(o.tags)[0] <= 5) o.nodes.forEach((n, i) => dugum.set(n, (dugum.get(n) || 0) + (i === 0 || i === o.nodes.length - 1 ? 1 : 2)));
 
@@ -181,7 +194,7 @@ for (const o of yolHam) {
   if (sinif === 6 && !sayi(t.width)) w = Math.max(3, Math.min(9, bos - 0.8));
   w = Math.max(2, w);
   const parke = /sett|cobble|paving|unhewn/.test(t.surface || '') || (sinif >= 4 && t.surface !== 'asphalt');
-  hazir.push({ p, nd, or, w, s: sinif, n, t: tek ? 1 : 0, tas: parke && sinif < 6 ? 1 : 0, alt, ad: t.name, hiz: sayi(t.maxspeed), id: o.id });
+  hazir.push({ p, nd, or, w, s: sinif, n, t: tek ? 1 : 0, tas: parke && sinif < 6 ? 1 : 0, alt, ad: t.name, hiz: sayi(t.maxspeed), id: o.id, ic: carsi?.icteki.has(o.id) });
 }
 // Yan yana giden iki ana yol birbirine binmesin
 {
@@ -205,7 +218,7 @@ for (const y of hazir) {
   for (let k = 1; k < kes.length; k++) {
     const p = y.p.slice(kes[k - 1], kes[k] + 1), a = y.nd[kes[k - 1]], b = y.nd[kes[k]], no_ = yollar.length; let L = 0;
     p.forEach((q, i) => { if (i) L += Math.hypot(q[0] - p[i - 1][0], q[1] - p[i - 1][1]); const id = y.nd[kes[k - 1] + i]; (dugumYeri.get(id) || dugumYeri.set(id, []).get(id)).push([no_, L]); });
-    yollar.push({ p: duz(p), w: yuvarla(y.w), s: y.s, n: y.n, t: y.t, a: dno(a), b: dno(b), da: dugum.get(a) || 0, db: dugum.get(b) || 0, ...(y.tas ? { tas: 1 } : {}), ...(y.alt ? { alt: 1 } : {}), ...(y.ad ? { ad: y.ad } : {}), ...(y.hiz ? { hiz: y.hiz } : {}) });
+    yollar.push({ p: duz(p), w: yuvarla(y.w), s: y.s, n: y.n, t: y.t, a: dno(a), b: dno(b), da: dugum.get(a) || 0, db: dugum.get(b) || 0, ...(y.tas ? { tas: 1 } : {}), ...(y.alt ? { alt: 1 } : {}), ...(y.ad ? { ad: y.ad } : {}), ...(y.hiz ? { hiz: y.hiz } : {}), ...(y.ic ? { ic: 1 } : {}) });
   }
 }
 const tramHam = osm.filter(o => o.type === 'way' && o.tags?.railway === 'tram');
@@ -258,10 +271,11 @@ const yayaSerit = genislet(birles(genisHam, ray, acikA), 2.7), yanSerit = genisl
 const yuksekHam = cikar(kapat(birles(yayaSerit, yanSerit, kop)), arac, deniz, binaA);
 const yuksek = sadelestir(kirintisiz(yuksekHam, 0.22));
 const bordur = sadelestir(kesis(yuksek, genislet(arac, 0.17))), kaldirim = sadelestir(cikar(yuksek, genislet(arac, 0.17)));
-const yaya = sadelestir(cikar(grupla(y => y.s >= 6), arac, yuksek, deniz, binaA));
+const cAlan = carsi ? cikar(carsi.alan, arac, yuksek) : [];
+const yaya = sadelestir(cikar(grupla(y => y.s >= 6), arac, yuksek, deniz, binaA, carsi ? carsi.D : []));
 const hucre = new Set(); for (const k of koridor) if (!k[7]) { const r = k[4] + 1; for (let i = Math.floor((Math.min(k[0], k[2]) - r - x0) / AA); i <= (Math.max(k[0], k[2]) + r - x0) / AA; i++) for (let j = Math.floor((Math.min(k[1], k[3]) - r - z0) / AA); j <= (Math.max(k[1], k[3]) + r - z0) / AA; j++) hucre.add(j * (aw - 1) + i); }
 const hucreler = [...hucre], delikli = cikar(birles(hucreler.map(k => { const i = k % (aw - 1), j = (k / (aw - 1)) | 0, x = x0 + i * AA, z = z0 + j * AA; return cokgen([x, z, x + AA, z, x + AA, z + AA, x, z + AA]); })), acikA);
-const katmanlar = await yuzeyleriYap({ asfalt: [asfalt, SN], parke: [parke, SN], ray: [ray, SN], bordur: [bordur, SN], kaldirim: [kaldirim, SN], yaya: [yaya, SN], alt: [birles(acikA, kapA), SN, 2], tavan: [kapA, SN], arazi: [delikli, SN] });
+const katmanlar = await yuzeyleriYap({ asfalt: [asfalt, SN], parke: [parke, SN], ray: [ray, SN], bordur: [bordur, SN], kaldirim: [kaldirim, SN], yaya: [yaya, SN], carsi: [cAlan, SN], carsidam: [carsi ? carsi.dam : [], SN], alt: [birles(acikA, kapA), SN, 2], tavan: [kapA, SN], arazi: [delikli, SN] });
 const kenar = halkaYaz(yuksek), altKenar = halkaYaz(birles(acikA, kapA));
 
 // ---------- yeşil alanlar, 4 m raster ----------
@@ -293,7 +307,7 @@ fs.writeFileSync('public/harita/bolge.bin', Buffer.concat([Buffer.from(arI.buffe
 const cikti = {
   kaynak: '© OpenStreetMap katkıcıları (ODbL)', ad: BOLGE.ad, sinir: [x0, z0, x1, z1], geo: { lat0: BOLGE.lat0, lon0: BOLGE.lon0, mLat: BOLGE.mLat, mLon: BOLGE.mLon },
   arazi: { a: AA, w: aw, h: ah }, kiyi: { a: KA, w: kw, h: kh }, rihtim: RIHTIM,
-  kiyilar: kiyilar.map(duz), kopruler, yollar, tramvay, agaclar, isiklar, gecitler, duraklar, platformlar, koridor, delik: hucreler, binalar,
+  kiyilar: kiyilar.map(duz), kopruler, yollar, tramvay, agaclar, isiklar, gecitler, duraklar, platformlar, koridor, delik: hucreler, binalar, ...(carsi ? { carsi: carsi.veri } : {}),
 };
 // yuzey.bin: önce bütün üçgenler, sonra kenar çizgileri (hepsi cm)
 {
@@ -309,4 +323,18 @@ const kara = kiyi.reduce((s, v) => s + (v > 0), 0) / kiyi.length;
 console.log({ alan: [x1 - x0, z1 - z0].map(Math.round), binalar: binalar.length, yollar: yollar.length, arazi: [mn, mk].map(v => +v.toFixed(1)), karaOrani: +kara.toFixed(2), json: fs.statSync('public/harita/bolge.json').size, bin: fs.statSync('public/harita/bolge.bin').size });
 for (const [ad, la, lo] of [['Galata Kulesi', 41.0256, 28.9741], ['Ayasofya', 41.0086, 28.98], ['Süleymaniye', 41.0162, 28.964], ['Haliç ortası', 41.02, 28.9732], ['Boğaz', 41.02, 28.99]]) {
   const [x, z] = metre(la, lo); console.log(ad, 'kıyı', kiyiOku(x, z).toFixed(0), 'yükseklik', arazi[Math.round((z - z0) / AA) * aw + Math.round((x - x0) / AA)].toFixed(1));
+}
+
+// ---------- gerçek yer adları ----------
+if (fs.existsSync(HAM + 'isim.json')) {
+  const l = [], gor = new Set();
+  for (const o of JSON.parse(fs.readFileSync(HAM + 'isim.json', 'utf8')).elements) {
+    const t = o.tags, c = o.center || o, ad = (t['name:tr'] || t.name).replace(/\s+/g, ' ').trim(), [x, z] = metre(c.lat, c.lon);
+    if (!icerde([x, z]) || ad.length > 60 || ad.length < 2 || /[^\u0000-\u024F\u2010-\u2026₺]/.test(ad)) continue; // yalnız Latin harfli adlar
+    if (/^(atm|parking|parking_entrance|toilets|bench|fountain|drinking_water|taxi|vending_machine|recycling|doctors|dentist|clinic|shelter|telephone|post_box)$/.test(t.amenity || '') || /^(artwork|information|viewpoint|picnic_site)$/.test(t.tourism || '') || t.office === 'lawyer') continue;
+    // 0 dükkân, 1 yeme içme, 2 otel, 3 kurum (binanın kendi adı olabilir)
+    const tip = t.shop || t.craft ? 0 : /^(restaurant|cafe|fast_food|bar|pub|ice_cream|biergarten|nightclub)$/.test(t.amenity || '') ? 1 : /^(hotel|hostel|guest_house|motel|apartment)$/.test(t.tourism || '') ? 2 : /^(university|school|college|library|hospital|townhall|police|post_office|theatre|cinema|arts_centre|courthouse|place_of_worship|public_bath|ferry_terminal|marketplace|kindergarten|community_centre|bank)$/.test(t.amenity || '') || /^(museum|attraction|gallery)$/.test(t.tourism || '') || t.office === 'government' || t.office === 'diplomatic' ? 3 : 0;
+    const k = ad + Math.round(x / 15) + ',' + Math.round(z / 15); if (gor.has(k)) continue; gor.add(k); l.push([yuvarla(x), yuvarla(z), tip, ad, t.shop || t.craft || t.amenity || t.tourism || t.office || '']);
+  }
+  fs.writeFileSync('public/harita/isim.json', JSON.stringify(l)); console.log('isim', l.length);
 }

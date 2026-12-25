@@ -302,7 +302,7 @@ function dubalar(h) {
 function lambalar(h) {
   const l = [];
   for (const y of h.yollar) {
-    if (!(y.s <= 3 || y.s === 6) || y.alt || y.L < 8) continue; let sag = y.no % 2 ? 1 : -1; const buyuk = y.s < 3, ara = buyuk ? 28 : 24;
+    if (!(y.s <= 3 || y.s === 6) || y.alt || y.ic || y.L < 8) continue; let sag = y.no % 2 ? 1 : -1; const buyuk = y.s < 3, ara = buyuk ? 28 : 24;
     for (let L = Math.min(ara / 2, y.L / 2); L < y.L; L += ara) { for (const S of [sag, -sag]) { const q = h.yolNokta(y, L, (y.w / 2 + 0.75) * S); if (h.yolBul(q.x, q.z, 0.35, 5) || h.gecit(q.x, q.z) || h.tramYakin?.(q.x, q.z) || (h.kiyiya(q.x, q.z) < 1.5 && h.kopru(q.x, q.z) === null) || l.some(o => Math.abs(o[0] - q.x) < 9 && Math.abs(o[2] - q.z) < 9)) continue; l.push([q.x, yer(h, q.x, q.z), q.z, Math.atan2(q.dz * S, -q.dx * S), buyuk ? 1.4 : 1]); break; } if (y.t && buyuk) sag = 1; else sag = -sag; }
   }
   return l;

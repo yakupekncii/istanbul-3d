@@ -10,6 +10,7 @@ import { zeminDokulari, cepheDokulari, dalgaDokusu } from './dunya/dokular.js';
 import { kiyiHaritasi, gece } from './dunya/ortak.js';
 import { araziKur, agaclariKur } from './dunya/arazi.js';
 import { binalariKur } from './dunya/binalar.js';
+import { carsiKur } from './dunya/carsi.js';
 import { yollariKur } from './dunya/yollar.js';
 import { suKur } from './dunya/su.js';
 import { Gokyuzu, SAATLER } from './dunya/gokyuzu.js';
@@ -46,7 +47,7 @@ async function kur() {
   const dunya = new THREE.Group(); sahne.add(dunya);
   dunya.add(araziKur(h, zd)); ilerle(0.77); await nefes();
   dunya.add(yollariKur(h, zd)); for (const c of h.galata?.cit || []) carp.ekle(...c); ilerle(0.84); await nefes();
-  cd.leke = zd.asfalt.normal; cd.foto = zd.foto.duvar; const binalar = binalariKur(h, cd), cephe = binalar.userData.cephe; dunya.add(binalar); kam.layers.enable(1); ilerle(0.9); await nefes();
+  cd.leke = zd.asfalt.normal; cd.foto = zd.foto.duvar; const binalar = binalariKur(h, cd), cephe = binalar.userData.cephe; dunya.add(binalar); await nefes(); const carsi = carsiKur(h, zd, binalar.userData, binalar.userData.carsiAd, carp); binalar.userData.bitir(); dunya.add(carsi); if (carsi.userData.ek) sahne.add(carsi.userData.ek); kam.layers.enable(1); ilerle(0.9); await nefes();
   dunya.add(agaclariKur(h, carp)); ilerle(0.94); await nefes();
   const isaret = new Isaretler(h); dunya.add(isaret.grup); await nefes(); const trafik = new Trafik(h, carp, isaret, await paketSoz); sahne.add(trafik.grup); await nefes(); const tram = new Tramvay(h, carp, trafik); sahne.add(tram.grup); await nefes(); const insan = new Insanlar(iv, h, carp); insan.isaret = isaret; sahne.add(insan.grup); const sahil = new Sahil(h, carp, insan); sahne.add(sahil.grup); await nefes();
   // Uzaktaki küçük eşya çizilmez, uzak kümeler gölge düşürmez
@@ -111,7 +112,7 @@ async function kur() {
     const p = arac ? araba : yaya;
     if (oyun) kamera.izle(dt, p, p.yon, arac ? araba.hiz : 0, arac);
     else if (!dondur) { girisT += dt; const a = girisT * 0.018 - 0.35; kam.position.set(-60 + Math.sin(a) * 60, 30, 95 + Math.cos(a) * 40); kam.lookAt(60, 34, -560); }
-    su.userData.izle(kam.position); cephe.izle(kam.position); kumeAyar(kam.position); gok.izle(oyun ? new THREE.Vector3(p.x, p.y, p.z) : kam.position);
+    su.userData.izle(kam.position); cephe.izle(kam.position); carsi.userData.izle?.(kam.position); kumeAyar(kam.position); gok.izle(oyun ? new THREE.Vector3(p.x, p.y, p.z) : kam.position);
     if (oyun) ui.guncelle(dt, p, arac ? araba.yon : kamera.yon, arac, araba, si);
     if (oyun) ui.ipucu(!arac && Math.hypot(yaya.x - araba.x, yaya.z - araba.z) < 3.6 ? '<b>E</b>Arabaya bin' : '');
     ses?.guncelle(arac && oyun && !menu.acik, araba, g.gaz); ses?.sehir(oyun && !menu.acik, h.kiyiya(p.x, p.z) < 90);
@@ -132,6 +133,6 @@ async function kur() {
   const basla = () => { if (oyun) return; oyun = true; $('giris').classList.add('git'); $('gosterge').hidden = false; b.blur(); basildi.clear(); try { ses ||= new MotorSesi(); ses.duzey(menu.a.ses / 100); trafik.kornaCal = (o, d) => ses.korna(d); tram.zil = d => ses.zil(d); } catch { /* ses yoksa sessiz oyna */ } };
   b.onclick = basla; b.focus();
   // Geliştirme ve deneme için
-  window.oyun = { kare, aoGuc, kose3, post, menu, tram, insan, sahil, trafik, isaret, cephe, h, carp, araba, yaya, kam, kamera, gok, su, render, sahne, olcum, basla, bin, in_, saat: a => saatAyarla(saatler.indexOf(a)), bak: (x, y, z, X, Y, Z) => { dondur = true; oyun = false; kam.position.set(x, y, z); kam.lookAt(X, Y, Z); }, birak: () => { dondur = false; oyun = true; } };
+  window.oyun = { kare, carsi, aoGuc, kose3, post, menu, tram, insan, sahil, trafik, isaret, cephe, h, carp, araba, yaya, kam, kamera, gok, su, render, sahne, olcum, basla, bin, in_, saat: a => saatAyarla(saatler.indexOf(a)), bak: (x, y, z, X, Y, Z) => { dondur = true; oyun = false; kam.position.set(x, y, z); kam.lookAt(X, Y, Z); }, birak: () => { dondur = false; oyun = true; } };
 }
 kur().catch(e => { console.error(e); $('basla').textContent = 'Açılamadı'; $('giris').querySelector('p').textContent = 'Oyun açılamadı. Güncel Chrome, Edge ya da Safari ile dene. Hata: ' + e.message; });

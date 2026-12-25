@@ -9,7 +9,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "harita-cek": "node araclar/harita-cek.mjs",
+    "harita-cek": "node araclar/harita-cek.mjs && node araclar/isim-cek.mjs",
     "harita": "node araclar/harita-cevir.mjs"
   },
   "dependencies": {

@@ -15,7 +15,7 @@ export class Arayuz {
     const k = document.createElement('canvas'); k.width = w; k.height = n; k.getContext('2d').putImageData(im, 0, 0); g.drawImage(k, h.x0 - a / 2, h.z0 - a / 2, w * a, n * a);
     const ciz = (p, kapa) => { g.beginPath(); for (let i = 0; i < p.length; i += 2) g[i ? 'lineTo' : 'moveTo'](p[i], p[i + 1]); if (kapa) g.closePath(); };
     g.fillStyle = '#3a4145'; for (const b of h.binalar) { ciz(b.p, true); g.fill(); }
-    g.lineCap = g.lineJoin = 'round'; for (const y of [...h.yollar].sort((p, q) => q.s - p.s)) { if (y.s > 6) continue; ciz(y.p); g.lineWidth = Math.max(y.s < 3 ? 9 : 4.5, y.w); g.strokeStyle = y.s === 0 ? '#d9b36a' : y.s < 3 ? '#b9b3a4' : '#7f8587'; g.stroke(); }
+    g.lineCap = g.lineJoin = 'round'; for (const y of [...h.yollar].sort((p, q) => q.s - p.s)) { ciz(y.p); g.lineWidth = Math.max(y.s < 3 ? 9 : y.s > 6 ? 2.6 : 4.5, y.s > 6 ? 0 : y.w); g.strokeStyle = y.s === 0 ? '#d9b36a' : y.s < 3 ? '#b9b3a4' : y.ic ? '#c98f4a' : y.s > 6 ? '#646b6e' : '#7f8587'; g.stroke(); }
     return c;
   }
   _sayac() { $('bulunan').textContent = `${this.bulunan.size} / ${this.yer.length} yer keşfedildi`; }

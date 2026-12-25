@@ -22,6 +22,7 @@ Büyük bir işe başlamadan önce **Issues** bölümüne "bunu yapıyorum" diye
 
 ## Kolay başlangıçlar
 - **Yer kartı ekle:** `src/arayuz/yerler.js` içine bir satır. Bilgi kısa ve doğrulanabilir olsun, kaynağını isteğe yaz.
+- **Tabela düzelt:** Bir dükkânın ya da kurumun adı yanlışsa veya yoksa OpenStreetMap'e ekle. Oyundaki tabelalar oradan gelir.
 - **Haritayı düzelt:** Kat sayısı ya da yol yanlışsa doğrudan [OpenStreetMap](https://www.openstreetmap.org)'te düzelt. Harita yenilenince buraya da gelir.
 
 ## Büyük işler

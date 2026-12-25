@@ -5,6 +5,8 @@ import { DUVAR_ORT } from './foto.js';
 import { K, rast } from './dokular.js';
 import { gece, lamba } from './ortak.js';
 import { Cephe, P } from './cephe.js';
+import { adlariDagit } from './isimler.js';
+import { ozelBina } from './ozel.js';
 
 const PARCA = 250, YZ = 4;
 const SIVA_RENK = ['#cfc4ae', '#c4ab94', '#bdb3a4', '#a9aea6', '#d2cdc2', '#b68b76', '#c5b08c', '#9ea6aa', '#d9d4c8', '#a8967f', '#b5a89e', '#bfae88', '#8f8a82', '#cbbfb0'];
@@ -13,7 +15,7 @@ const f = c => { const k = new THREE.Color(c); return [k.r, k.g, k.b]; };
 const TENTE = ['#7d1f1c', '#1f3b57', '#d8cfb8', '#2f4a38', '#b5622b', '#8c8f92', '#c9a227'].map(f);
 const SR = SIVA_RENK.map(f), AR = AHSAP_RENK.map(f), BEYAZ = [1, 1, 1];
 
-class Torba {
+export class Torba {
   constructor() { this.p = []; this.n = []; this.u = []; this.r = []; this.b = []; this.i = []; }
   nokta(x, y, z, nx, ny, nz, u, v, renk, k, tohum, yer) { this.p.push(x, y, z); this.n.push(nx, ny, nz); this.u.push(u, v); this.r.push(...renk); this.b.push(k, tohum, yer); return this.p.length / 3 - 1; }
   geo() { const g = new THREE.BufferGeometry(), F = (n, a, s) => g.setAttribute(n, new THREE.Float32BufferAttribute(a, s)); F('position', this.p, 3); F('normal', this.n, 3); F('uv', this.u, 2); F('renk', this.r, 3); F('bilgi', this.b, 3); g.setIndex(this.i); g.computeBoundingSphere(); return g; }
@@ -54,16 +56,17 @@ export function binaMalzemesi(dk) {
 
 export function binalariKur(h, dk) {
   const parcalar = new Map(), r = rast(42), grup = new THREE.Group();
-  const cephe = grup.userData.cephe = new Cephe(), iz = binaIzi(h);
+  const cephe = grup.userData.cephe = new Cephe(), iz = binaIzi(h), adlar = adlariDagit(h, iz); grup.userData.carsiAd = adlar.carsi;
   for (const b of h.binalar) {
     if (b.t === 4) { if (h.kiyiya(b.p[0], b.p[1]) < 6) continue; if (b.h < 30) b.t = 5; } // metro köprüsünün ayağı henüz yok; surlardaki küçük kuleler düz taş
+    const oz = ozelBina(h, b); if (oz) { grup.add(oz); continue; }
     const k = Math.floor(b.p[0] / PARCA) + ',' + Math.floor(b.p[1] / PARCA);
     let t = parcalar.get(k); if (!t) parcalar.set(k, t = new Torba());
-    bina(t, h, b, r, cephe, iz);
+    bina(t, h, b, r, cephe, iz, adlar.son.get(b.no));
   }
-  const mat = binaMalzemesi(dk);
+  const mat = grup.userData.mat = binaMalzemesi(dk);
   for (const t of parcalar.values()) { const m = new THREE.Mesh(t.geo(), mat); m.castShadow = m.receiveShadow = true; grup.add(m); }
-  grup.add(cephe.kur());
+  grup.userData.bitir = () => grup.add(cephe.kur()); h.binalarda = (x, z) => iz(x, z, -1);
   return grup;
 }
 
@@ -71,10 +74,10 @@ export function binalariKur(h, dk) {
 function binaIzi(h) {
   const m = new Map(), H = 24;
   h.binalar.forEach((b, no) => { let a = 1e9, c = -1e9, d = 1e9, e = -1e9; for (let i = 0; i < b.p.length; i += 2) { a = Math.min(a, b.p[i]); c = Math.max(c, b.p[i]); d = Math.min(d, b.p[i + 1]); e = Math.max(e, b.p[i + 1]); } b.no = no; for (let i = Math.floor(a / H); i <= c / H; i++) for (let j = Math.floor(d / H); j <= e / H; j++) { const k = i * 100003 + j; (m.get(k) || m.set(k, []).get(k)).push(b); } });
-  return (x, z, no) => { for (const b of m.get(Math.floor(x / H) * 100003 + Math.floor(z / H)) || []) { if (b.no === no) continue; let c = false; const p = b.p; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if ((p[i + 1] > z) !== (p[j + 1] > z) && x < (p[j] - p[i]) * (z - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) c = !c; if (c) return b; } return null; };
+  const carsi = { no: -2 }; return (x, z, no) => { if (no !== -1 && h.carsida(x, z)) return carsi; for (const b of m.get(Math.floor(x / H) * 100003 + Math.floor(z / H)) || []) { if (b.no === no) continue; let c = false; const p = b.p; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if ((p[i + 1] > z) !== (p[j + 1] > z) && x < (p[j] - p[i]) * (z - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) c = !c; if (c) return b; } return null; };
 }
 
-function bina(t, h, b, r, cephe, iz) {
+function bina(t, h, b, r, cephe, iz, isim) {
   const q = []; for (let i = b.p.length - 2; i >= 0; i -= 2) q.push([b.p[i], b.p[i + 1]]); // dıştan bakınca soldan sağa
   const n = q.length; let alt = Infinity, ust = -Infinity;
   for (const p of q) { const y = h.zemin(p[0], p[1]); alt = Math.min(alt, y); ust = Math.max(ust, y); }
@@ -93,6 +96,7 @@ function bina(t, h, b, r, cephe, iz) {
     if (stil === K.TUGLA || stil === K.CAM) renk = BEYAZ;
     const z = r(); zem = z < 0.28 ? K.DUKKAN1 : z < 0.52 ? K.DUKKAN2 : z < 0.66 ? K.VITRIN : z < 0.8 ? K.KEMER : K.KAPI;
   }
+  if (isim?.duvar.size && b.t === 0 && (zem === K.KEMER || zem === K.KAPI)) zem = r() < 0.5 ? K.DUKKAN1 : K.DUKKAN2; // adı bilinen dükkân varsa zemin kat dükkândır
   const ZK = 4, H = b.t === 1 && A > 900 ? 11.5 : b.h, govde = b.t === 4 ? H - 11 : H, tepe = taban + govde;
   const duvar = (a, c, y0, y1, k, u0, u1, v0, v1) => {
     const dx = c[0] - a[0], dz = c[1] - a[1], L = Math.hypot(dx, dz) || 1, nx = -dz / L, nz = dx / L;
@@ -104,6 +108,12 @@ function bina(t, h, b, r, cephe, iz) {
   let cevre = 0;
   for (let i = 0; i < n; i++) {
     const a = q[i], c = q[(i + 1) % n], L = Math.hypot(c[0] - a[0], c[1] - a[1]); if (L < 0.05) continue;
+    const adlar = isim?.duvar.get(i), LV = isim?.levha?.i === i ? isim.levha : null;
+    if (LV) { // binanın adı: girişin üstünde levha, kurumlarda çatıda harfler
+      const X = (c[0] - a[0]) / L, Z = (c[1] - a[1]) / L, u = L / 2, k = Math.min(L * 0.85 / 4.8, LV.kurum || b.t === 1 ? 1.25 : 0.4 + Math.min(1, LV.ad.length / 22) * 0.55), aci = Math.atan2(-Z, X), yer = o => [a[0] + X * u - Z * o, a[1] + Z * u + X * o], [x, z] = yer(0.14);
+      cephe.adli(b.t === 1 || b.t === 2 ? P.KITABE : P.LEVHA, x, taban + Math.min(govde - 0.4, tas ? 3.4 : 3.98), z, aci, k, LV.ad);
+      if (LV.kurum && b.t !== 1 && L > 9 && govde > 7) { const n = Math.max(6, LV.ad.length), s = Math.min(1.5, L * 0.92 / 8, L * 0.92 / (n * 0.66)); const [hx, hz] = yer(0.45); cephe.adli(P.HARF, hx, tepe + 0.1, hz, aci, Math.max(0.55, s), LV.ad); }
+    }
     if (tas) { const u = cevre / 12; duvar(a, c, alt - 0.5, tepe, stil, u, u + L / 12, (alt - 0.5 - taban) / 9.6, govde / 9.6); cevre += L; continue; }
     const X = (c[0] - a[0]) / L, Z = (c[1] - a[1]) / L, NX = -Z, NZ = X, mxx = (a[0] + c[0]) / 2, mzz = (a[1] + c[1]) / 2, bitisik = !!iz(mxx + NX * 0.7, mzz + NZ * 0.7, b.no), acik = !bitisik && L > 2.2;
     const aks = L < 1.6 || bitisik ? 0 : Math.max(1, Math.round(L / 3)), k0 = Math.floor(r() * 4) / 4, ku = aks ? aks / 4 : 0.006;
@@ -133,10 +143,12 @@ function bina(t, h, b, r, cephe, iz) {
       cephe.ekle(T, x, y, z, aci, s, renk[0], renk[1], renk[2], Math.floor(r() * 9973));
       const m = r(); if (m < 0.13) { const [kx, kz] = nokta((j + 0.5) * gw + (r() < 0.5 ? -1 : 1) * gw * 0.36, O); cephe.ekle(P.KLIMA, kx, y + 0.55, kz, aci, 1, 1, 1, 1, 1); } else if (m < 0.18 && f && T !== P.TASBALKON && T !== P.TAS && T !== P.TASKEMER) cephe.ekle(P.CAMASIR, x, y + (T === P.BALKON ? 1.2 : 0.35), z, aci, s * 0.8, 1, 1, 1, 1);
     }
+    // gerçek adlar: her ad kendi yerine en yakın boş dükkâna, sığmayan çıkma tabelaya
+    const yerli = new Map(); if (adlar) for (const [u, ad] of adlar.sort((m, n) => m[0] - n[0])) { const j0 = Math.min(aks - 1, Math.floor(u / gw)); let j = -1; for (let d = 0; d <= 3 && j < 0; d++) for (const s of [d, -d]) if (j < 0 && j0 + s >= 0 && j0 + s < aks && !yerli.has(j0 + s)) j = j0 + s; if (j >= 0) { yerli.set(j, ad); if (zem !== K.DUKKAN1 && zem !== K.DUKKAN2 && zem !== K.VITRIN) { const [x, z] = nokta((j + 0.5) * gw, 0); cephe.adli(P.TABELA_AD, x, taban - 0.02, z, aci, Math.min(1, gw / 3), ad); } } else if (bos) { const v = Math.floor(r() * 2), [x, z] = nokta(Math.max(0.2, Math.min(L - 0.2, j0 * gw + 0.12)), 0); cephe.adli(P.BAYRAK_AD, x, taban + zk + 0.55 + v * 0.75, z, aci, 1, ad); } }
     // dükkânlar
     if (zem === K.DUKKAN1 || zem === K.DUKKAN2 || zem === K.VITRIN) for (let j = 0; j < aks; j++) {
-      const [x, z] = nokta((j + 0.5) * gw, 0), s = gw / 3, m = r(); cephe.ekle(P.TABELA, x, taban - 0.02, z, aci, s, r(), 1, 1, Math.floor(r() * 64));
-      if (m < 0.34 && bos) { const tr = TENTE[Math.floor(r() * TENTE.length)]; cephe.ekle(P.TENTE, x, taban, z, aci, s, tr[0], tr[1], tr[2], 1); } else if (m > 0.86) cephe.ekle(P.KEPENK, x, taban + 0.05, z, aci, s, 1, 1, 1, 1);
+      const [x, z] = nokta((j + 0.5) * gw, 0), s = gw / 3, m = r(), ad = yerli.get(j), t0 = r(), t1 = Math.floor(r() * 64); ad ? cephe.adli(P.TABELA_AD, x, taban - 0.02, z, aci, s, ad) : cephe.ekle(P.TABELA, x, taban - 0.02, z, aci, s, t0, 1, 1, t1);
+      if (m < 0.34 && bos) { const tr = TENTE[Math.floor(r() * TENTE.length)]; cephe.ekle(P.TENTE, x, taban, z, aci, s, tr[0], tr[1], tr[2], 1); } else if (m > 0.86 && !ad) cephe.ekle(P.KEPENK, x, taban + 0.05, z, aci, s, 1, 1, 1, 1);
       if (r() < 0.16 && bos) { const [bx, bz] = nokta(j * gw + 0.12, 0); cephe.ekle(P.BAYRAK, bx, taban + zk + 0.55 + r() * 0.6, bz, aci, 1, r(), 1, 1, Math.floor(r() * 64)); }
     }
   }
@@ -165,7 +177,7 @@ function bina(t, h, b, r, cephe, iz) {
   if (b.t === 1 && A > 60) cami(t, b, q, A, icR, mx, mz, tepe, taban, tohum, r);
 }
 
-function donel(t, mx, mz, prof, k, tohum, bol = 20, uk = 1, a0 = 0, a1 = Math.PI * 2, renk = BEYAZ) { // prof: [yarıçap, y][] aşağıdan yukarı
+export function donel(t, mx, mz, prof, k, tohum, bol = 20, uk = 1, a0 = 0, a1 = Math.PI * 2, renk = BEYAZ) { // prof: [yarıçap, y][] aşağıdan yukarı
   let vy = 0; const ilk = t.p.length / 3, W = bol + 1;
   prof.forEach(([R, y], j) => {
     const g = prof[Math.max(0, j - 1)], s = prof[Math.min(prof.length - 1, j + 1)], dr = s[0] - g[0], dy = s[1] - g[1], L = Math.hypot(dr, dy) || 1;
@@ -174,7 +186,7 @@ function donel(t, mx, mz, prof, k, tohum, bol = 20, uk = 1, a0 = 0, a1 = Math.PI
     if (j) for (let i = 0; i < bol; i++) { const o = ilk + (j - 1) * W + i; t.i.push(o, o + 1, o + W + 1, o, o + W + 1, o + W); }
   });
 }
-const kubbe = (R, y, n = 8, bas = 0.92) => Array.from({ length: n + 1 }, (_, i) => { const a = i / n * Math.PI / 2; return [Math.cos(a) * R, y + Math.sin(a) * R * bas]; });
+export const kubbe = (R, y, n = 8, bas = 0.92) => Array.from({ length: n + 1 }, (_, i) => { const a = i / n * Math.PI / 2; return [Math.cos(a) * R, y + Math.sin(a) * R * bas]; });
 
 // Padişah camisi: basamaklanarak yükselen gövde, yarım kubbeler, ana kubbe
 function selatin(t, b, q, icR, mx, mz, tepe, taban, tohum) {

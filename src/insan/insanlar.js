@@ -61,7 +61,7 @@ export class Insanlar {
   _giydir(o) { // kişinin modeli ve giysi renkleri tohumundan gelir
     if (o.tt !== undefined) return; const r = rast(o.tohum * 131 + 7), er = !o.sivil && (o.har === 'balik' || o.har === 'otur' && r() < 0.9), l = this.tipler.map((t, i) => i).filter(i => !er || !this.tipler[i].kadin); o.tt = l[Math.floor(r() * l.length)]; const ad = this.tipler[o.tt].ad, sec = (L, k) => [...L[Math.floor(r() * L.length)], r() < k ? 0.93 : 0]; o.ur = ad === 'kapali' ? sec(ORTU, 0) : sec(UST, 0.72); if (ad === 'kapali') o.ur[3] = 0; o.ar = sec(ALT, 0.6);
   }
-  yurunur(x, z) { const h = this.h; if (h.kopruOrtasi(x, z)) return false; return h.kaldirimda(x, z) && h.gecit(x, z) === null && (h.kiyiya(x, z) > 1.6 || h.kopru(x, z) !== null); }
+  yurunur(x, z) { const h = this.h; if (h.kopruOrtasi(x, z)) return false; return (h.kaldirimda(x, z) || h.yayada(x, z)) && h.gecit(x, z) === null && (h.kiyiya(x, z) > 1.6 || h.kopru(x, z) !== null); }
   _acik(ax, az, bx, bz) { const L = Math.hypot(bx - ax, bz - az), n = Math.ceil(L / 0.6); for (let i = 1; i <= n; i++) if (!this.yurunur(ax + (bx - ax) * i / n, az + (bz - az) * i / n)) return false; const y = this.h.yuzey(ax, az) + 0.6; return this.carp.isin(ax, y, az, bx, y, bz) >= 1 && !this.carp.daire(bx, bz, 0.5); }
   // Yaya geçitlerinin iki kaldırım ucu. Karşıya yalnız buradan geçilir.
   _gecitKur() {
