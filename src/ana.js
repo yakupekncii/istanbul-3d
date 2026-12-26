@@ -5,6 +5,7 @@ import { pass, rtt, vec2, screenSize, uniform, vec3, float, mix, screenUV, smoot
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { haritaYukle, metre } from './harita.js';
+import { BolgeSahnesi } from './dunya/bolgeler.js';
 import { Carpisma } from './carpisma.js';
 import { simgeTemizle } from './dunya/simge.js';
 import { zeminDokulari, cepheDokulari, dalgaDokusu } from './dunya/dokular.js';
@@ -51,9 +52,8 @@ async function kur() {
   cd.leke = zd.asfalt.normal; cd.foto = zd.foto.duvar; const binalar = binalariKur(h, cd), cephe = binalar.userData.cephe; dunya.add(binalar); await nefes(); const carsi = carsiKur(h, zd, binalar.userData, binalar.userData.carsiAd, carp); binalar.userData.bitir(); dunya.add(carsi); if (carsi.userData.ek) sahne.add(carsi.userData.ek); kam.layers.enable(1); ilerle(0.9); await nefes();
   dunya.add(agaclariKur(h, carp)); ilerle(0.94); await nefes();
   const isaret = new Isaretler(h); dunya.add(isaret.grup); await nefes(); const trafik = new Trafik(h, carp, isaret, await paketSoz); sahne.add(trafik.grup); await nefes(); const tram = new Tramvay(h, carp, trafik); sahne.add(tram.grup); await nefes(); const insan = new Insanlar(iv, h, carp); insan.isaret = isaret; sahne.add(insan.grup); const sahil = new Sahil(h, carp, insan); sahne.add(sahil.grup); await nefes();
-  // Uzaktaki küçük eşya çizilmez, uzak kümeler gölge düşürmez
-  const kume = []; dunya.traverse(m => { if (!m.isMesh) return; const g = m.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); const b = m.isInstancedMesh ? m.boundingSphere : g.boundingSphere; if (!b || m.parent === cephe.grup || b.radius > 700) return; const r = g.boundingSphere.radius; kume.push([m, b, m.isInstancedMesh ? (r < 0.9 ? 110 : r < 3 ? 220 : 800) : m.userData.uzak || 1e9, m.castShadow]); if (m.userData.uzak || m.isInstancedMesh && r < 3) m.layers.set(1); });
-  let kumeSon = null; const kumeAyar = p => { if (kumeSon && kumeSon.distanceTo(p) < 15) return; kumeSon = p.clone(); for (const [m, b, uz, golge] of kume) { const d = b.center.distanceTo(p) - b.radius; m.visible = d < uz; m.castShadow = golge && d < 300; } };
+  // Sahne parçalarını oyuncunun çevresinde tut. Canlı cephe/çarşı ve lambalar kendi yöneticilerinde kalır.
+  const bolgeler = new BolgeSahnesi(dunya, [cephe.grup, carsi, isaret.lamba.m]);
   const su = suKur(dalga, +(PAR.get('ayna') || 0.5)); sahne.add(su);
   const gok = new Gokyuzu(sahne, render, kam, su);
 
@@ -106,7 +106,9 @@ async function kur() {
   const yolaKoy = () => { const [x, z, y] = araba.guvenli; let en = null, ed = 1e9; for (const r of h.yollar) if (r.s <= 4) for (let i = 2; i < r.p.length; i += 2) { const mx = (r.p[i] + r.p[i - 2]) / 2, mz = (r.p[i + 1] + r.p[i - 1]) / 2, d = Math.hypot(mx - x, mz - z); if (d < ed && !carp.daire(mx, mz, 1.6) && h.yuzey(mx, mz) > 0) { ed = d; en = [mx, mz, Math.atan2(r.p[i] - r.p[i - 2], r.p[i + 1] - r.p[i - 1])]; } } if (ed < 3 || !en) araba.koy(x, z, y); else araba.koy(...en); };
 
   const H = 1 / 120;
+  let gpuBekliyor = false, gpuOlcumT = -Infinity;
   function kare(t) {
+    const kareBas = performance.now();
     if (basildi.has('Escape')) { basildi.clear(); if (menu.acik) devam(); else if (oyun) dur(); } if (navigator.getGamepads && !oyun && menu.acik) oku();
     const dt = menu.acik ? 0 : Math.max(0, Math.min(0.1, (t - on) / 1000)); on = t; if (menu.acik) fare.dx = fare.dy = fare.teker = 0; const g = oyun && !menu.acik ? oku() : { x: 0, y: 0, gaz: 0, fren: 0, el: 0, kos: 0 };
     if (oyun && !menu.acik) {
@@ -120,25 +122,27 @@ async function kur() {
     while (birik >= H) { birik -= H; araba.adim(H, arac ? g : { x: 0, gaz: 0, fren: 0, el: 1 }); if (!arac) { yaya.adim(H, g, kamera.yon, zip); zip = false; } }
     if (araba.suda > 1.1) isinla(() => araba.koy(...araba.guvenli)); if (!arac && yaya.y < -1.2) isinla(() => yaya.koy(araba.x + Math.cos(araba.yon) * 1.75, araba.z - Math.sin(araba.yon) * 1.75, araba.yon));
     if (araba.carpma > 0.99 && kamera.titre < 0.5) kamera.titre = 1;
-    isaret.guncelle(dt); { const S = Math.sin(araba.yon), C = Math.cos(araba.yon), V = Math.abs(araba.hiz), od = oyun ? (arac ? araba : yaya) : kam.position, en = [1.2, -1.2].map(o => ({ x: araba.x + S * o, z: araba.z + C * o, y: araba.y, r: 1.1, dx: S, dz: C, v: V, oyuncu: arac })); if (!arac) en.push({ x: yaya.x, z: yaya.z, y: yaya.y, r: 0.6, dx: Math.sin(yaya.yon), dz: Math.cos(yaya.yon), v: yaya.v, oyuncu: 1 }); const eng = [...en]; if (dt) { insan.guncelle(Math.min(dt, 0.05), od, [{ x: araba.x, z: araba.z, a: araba.yon, v: V }, ...trafik.l]); eng.push(...insan.yolda); tram.guncelle(Math.min(dt, 0.05), od, en); for (const v of tram.l) for (const q of v.par) for (const s of [-2.1, 0, 2.1]) eng.push({ x: q.x + Math.sin(q.a) * s, z: q.z + Math.cos(q.a) * s, y: q.y, r: 1.4, dx: Math.sin(q.a), dz: Math.cos(q.a), v: q.v }); trafik.guncelle(Math.min(dt, 0.05), od, eng); } insan.bakis = oyun ? { kam: kam.position, bas: od } : null; sahil.guncelle(dt, kam.position); if (yaya.gemi) kamera.yon += yaya.gemiIzle(); insan.ciz(od); tram.ciz(kam.position); trafik.ciz(kam.position, dt); }
+    isaret.guncelle(dt, oyun ? (arac ? araba : yaya) : kam.position); { const S = Math.sin(araba.yon), C = Math.cos(araba.yon), V = Math.abs(araba.hiz), od = oyun ? (arac ? araba : yaya) : kam.position, en = [1.2, -1.2].map(o => ({ x: araba.x + S * o, z: araba.z + C * o, y: araba.y, r: 1.1, dx: S, dz: C, v: V, oyuncu: arac })); if (!arac) en.push({ x: yaya.x, z: yaya.z, y: yaya.y, r: 0.6, dx: Math.sin(yaya.yon), dz: Math.cos(yaya.yon), v: yaya.v, oyuncu: 1 }); const eng = [...en]; if (dt) { insan.guncelle(Math.min(dt, 0.05), od, [{ x: araba.x, z: araba.z, a: araba.yon, v: V }, ...trafik.l]); eng.push(...insan.yolda); tram.guncelle(Math.min(dt, 0.05), od, en); for (const v of tram.l) for (const q of v.par) for (const s of [-2.1, 0, 2.1]) eng.push({ x: q.x + Math.sin(q.a) * s, z: q.z + Math.cos(q.a) * s, y: q.y, r: 1.4, dx: Math.sin(q.a), dz: Math.cos(q.a), v: q.v }); trafik.guncelle(Math.min(dt, 0.05), od, eng); } insan.bakis = oyun ? { kam: kam.position, bas: od } : null; sahil.guncelle(dt, kam.position); if (yaya.gemi) kamera.yon += yaya.gemiIzle(); insan.ciz(od); tram.ciz(kam.position); trafik.ciz(kam.position, dt); }
     araba.ciz(dt, arac && (g.fren > 0 && araba.hiz > 0.5 || g.el > 0), gece.value > 0.2); yaya.canlandir(dt);
     const p = arac ? araba : yaya;
     if (oyun) kamera.izle(dt, p, p.yon, arac ? araba.hiz : 0, arac);
     else if (!dondur) { girisT += dt; const a = girisT * 0.018 - 0.35; kam.position.set(-60 + Math.sin(a) * 60, 30, 95 + Math.cos(a) * 40); kam.lookAt(60, 34, -560); }
-    su.userData.izle(kam.position); cephe.izle(kam.position); carsi.userData.izle?.(kam.position); kumeAyar(kam.position); gok.izle(oyun ? new THREE.Vector3(p.x, p.y, p.z) : kam.position);
+    su.userData.izle(kam.position); cephe.izle(kam.position); carsi.userData.izle?.(kam.position); bolgeler.izle(oyun ? p : kam.position); gok.izle(oyun ? new THREE.Vector3(p.x, p.y, p.z) : kam.position);
     if (oyun) ui.guncelle(dt, p, arac ? araba.yon : kamera.yon, arac, araba, si);
     if (oyun) ui.ipucu(!arac && Math.hypot(yaya.x - araba.x, yaya.z - araba.z) < 3.6 && !yaya.gemi ? '<b>E</b>Arabaya bin' : arac ? '' : vapurIpucu());
     ses?.guncelle(arac && oyun && !menu.acik, araba, g.gaz); ses?.sehir(oyun && !menu.acik, sahil.enMarti, -Math.sin(sahil.martiYon - kamera.yon) * 0.8);
-    const c0 = performance.now(); post.render(); const c1 = performance.now(); olcum.cpu = olcum.cpu * 0.95 + (c1 - c0) * 0.05; render.backend.device?.queue.onSubmittedWorkDone().then(() => { olcum.gpu = olcum.gpu * 0.95 + (performance.now() - c1) * 0.05; }); fpsN++; fpsT += dt; if (fpsT > 0.5) { olcum.fps = Math.round(fpsN / fpsT); if (!$('fps').hidden) $('fps').textContent = `${olcum.fps} kare/sn · ${(render.info.render.triangles / 1e6).toFixed(1)} M üçgen · ${render.info.render.drawCalls} çizim`; fpsT = fpsN = 0; }
+    const c0 = performance.now(); post.render(); const c1 = performance.now(); olcum.cpu = olcum.cpu * 0.95 + (c1 - kareBas) * 0.05; olcum.renderCpu = olcum.renderCpu * 0.95 + (c1 - c0) * 0.05;
+    // GPU kuyruğunu her karede izleme; bir ölçüm tamamlanana kadar yenisini başlatma.
+    const kuyruk = render.backend.device?.queue; if (kuyruk && !gpuBekliyor && c1 - gpuOlcumT >= 500) { gpuBekliyor = true; gpuOlcumT = c1; kuyruk.onSubmittedWorkDone().then(() => { olcum.gpu = olcum.gpu * 0.95 + (performance.now() - c1) * 0.05; }).catch(() => {}).finally(() => { gpuBekliyor = false; }); } fpsN++; fpsT += dt; if (fpsT > 0.5) { olcum.fps = Math.round(fpsN / fpsT); if (!$('fps').hidden) $('fps').textContent = `${olcum.fps} kare/sn · ${(render.info.render.triangles / 1e6).toFixed(1)} M üçgen · ${render.info.render.drawCalls} çizim`; fpsT = fpsN = 0; }
   }
   const menu = new Menu(SAATLER, (ad, d) => {
     if (ad === 'saat') saatAyarla(saatler.indexOf(d)); if (ad === 'ses') ses?.duzey(d / 100); if (ad === 'fare') fare.hassas = d / 100; if (ad === 'fps') $('fps').hidden = !d;
-    if (ad === 'trafik') trafik.carpan = insan.carpan = YOGUN[d][1]; if (ad === 'kalite') { const k = KALITE[d]; render.setPixelRatio(Math.min(devicePixelRatio, +(PAR.get('oran') || k.oran))); render.setSize(innerWidth, innerHeight); cephe.uzak = k.uzak; aoGuc.value = d === 'dusuk' || PAR.has('aosuz') ? 0 : 1; cephe.son = null; }
+    if (ad === 'trafik') trafik.carpan = insan.carpan = YOGUN[d][1]; if (ad === 'kalite') { const k = KALITE[d]; render.setPixelRatio(Math.min(devicePixelRatio, +(PAR.get('oran') || k.oran))); render.setSize(innerWidth, innerHeight); cephe.uzak = k.uzak; bolgeler.kalite(d); aoGuc.value = d === 'dusuk' || PAR.has('aosuz') ? 0 : 1; cephe.son = null; }
   }, { devam: () => devam(), yol: () => { devam(); isinla(() => { if (!arac) bin(); yolaKoy(); }); }, bas: () => { devam(); isinla(() => { if (!arac) bin(); basaKoy(); }); }, cik: () => { menu.kapat(); oyun = false; isinla(() => { if (!arac) bin(); basaKoy(); $('giris').classList.remove('git'); $('gosterge').hidden = true; $('basla').focus(); }); } });
   for (const ad of ['ses', 'fare', 'fps', 'trafik', 'kalite']) menu.uygula(ad, menu.a[ad]); menu.a.saat = saatler[si]; menu.goster();
   const dur = () => { menu.ac(); document.exitPointerLock?.(); }, devam = () => { menu.kapat(); on = performance.now(); tuval.requestPointerLock?.()?.catch?.(() => {}); };
   document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && oyun && !menu.acik) dur(); });
-  let dondur = false; const olcum = { fps: 0, cpu: 0, gpu: 0 };
+  let dondur = false; const olcum = { fps: 0, cpu: 0, renderCpu: 0, gpu: 0 };
   on = performance.now(); kare(on + 16); await nefes(); ilerle(1);
   render.setAnimationLoop(kare);
   addEventListener('resize', () => { render.setSize(innerWidth, innerHeight); kam.aspect = innerWidth / innerHeight; kam.updateProjectionMatrix(); });
@@ -146,6 +150,6 @@ async function kur() {
   const basla = () => { if (oyun) return; oyun = true; $('giris').classList.add('git'); $('gosterge').hidden = false; b.blur(); basildi.clear(); try { ses ||= new MotorSesi(); ses.duzey(menu.a.ses / 100); trafik.kornaCal = (o, d) => ses.korna(d); tram.zil = d => ses.zil(d); sahil.duduk = d => { if (oyun && !menu.acik) ses.duduk(d); }; } catch { /* ses yoksa sessiz oyna */ } };
   b.onclick = basla; b.focus();
   // Geliştirme ve deneme için
-  window.oyun = { kare, carsi, aoGuc, kose3, ton, SAATLER, post, menu, tram, insan, sahil, trafik, isaret, cephe, h, carp, araba, yaya, kam, kamera, gok, su, render, sahne, olcum, basla, bin, in_, saat: a => saatAyarla(saatler.indexOf(a)), bak: (x, y, z, X, Y, Z) => { dondur = true; oyun = false; kam.position.set(x, y, z); kam.lookAt(X, Y, Z); }, birak: () => { dondur = false; oyun = true; } };
+  window.oyun = { kare, bolgeler, carsi, aoGuc, kose3, ton, SAATLER, post, menu, tram, insan, sahil, trafik, isaret, cephe, h, carp, araba, yaya, kam, kamera, gok, su, render, sahne, olcum, basla, bin, in_, saat: a => saatAyarla(saatler.indexOf(a)), bak: (x, y, z, X, Y, Z) => { dondur = true; oyun = false; kam.position.set(x, y, z); kam.lookAt(X, Y, Z); }, birak: () => { dondur = false; oyun = true; } };
 }
 kur().catch(e => { console.error(e); $('basla').textContent = 'Açılamadı'; $('giris').querySelector('p').textContent = 'Oyun açılamadı. Güncel Chrome, Edge ya da Safari ile dene. Hata: ' + e.message; });
