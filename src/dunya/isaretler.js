@@ -2,6 +2,7 @@
 import * as THREE from 'three/webgpu';
 import { attribute, texture, uv, vec2, vec3, float, floor, mod, step, mix } from 'three/tsl';
 import { Yigin, Kalip, parcaMat } from './yigin.js';
+import { BolgeIz } from './bolgeler.js';
 import { gece, sokakIsigi } from './ortak.js';
 import { rast } from './dokular.js';
 
@@ -55,12 +56,20 @@ export class Isaretler {
     this._ciz(lev, dir, kol, kutu, ISIM, [...ad.keys()]); this.sonTik = -1; this.t = 0; this.sayi = { levha: lev.length, isim: ISIM.length, isik: isk.length };
   }
   _ciz(lev, dir, kol, kutu, isim, adlar) {
-    const pm = parcaMat(), ekle = (geo, mat, l, f, golge) => { const y = new Yigin(geo, mat, Math.max(1, l.length), golge); l.forEach(o => f(y, o)); y.bitir(); y.m.computeBoundingSphere(); this.grup.add(y.m); return y; };
+    const pm = parcaMat(), ekle = (geo, mat, l, f, golge) => {
+      // Statik tabelaları tek bir şehir boyu instance listesi yerine hücrelere böl.
+      const hucre = new BolgeIz(160); for (const o of l) hucre.ekle(o[0], o[2], o);
+      for (const parca of hucre.hucre.values()) {
+        const y = new Yigin(geo.clone(), mat, parca.length, golge); for (const o of parca) f(y, o);
+        y.bitir(); y.m.computeBoundingSphere(); y.m.frustumCulled = true; y.m.userData.uzak = 320; this.grup.add(y.m);
+      }
+    };
     const duz = (y, o) => y.koy(o[0], o[1], o[2], o[3], 1, 1, 1, 1, 1, 1, o[4] || 0);
     const d = new Kalip().sil(0.075, 0.06, 3.5, 0, 1.75, 0, 0x2b2e30, 3).sil(0.13, 0.11, 0.35, 0, 0.17, 0, 0x2b2e30, 3); ekle(d.geo(), pm, dir, duz, true);
     const k = new Kalip().sil(0.1, 0.075, 5.9, 0, 2.95, 0, 0x2b2e30, 3).kutu(3.9, 0.1, 0.1, 1.9, 5.85, 0, 0x2b2e30, 3); ekle(k.geo(), pm, kol, duz, true);
     const b = new Kalip().kutu(0.3, 0.92, 0.2, 0, 0, -0.1, 0x0d0e0f, 1); for (let i = 0; i < 3; i++) b.ekle(new THREE.CylinderGeometry(0.125, 0.125, 0.16, 12, 1, true, -1.9, 3.8).rotateX(Math.PI / 2).translate(0, 0.29 - i * 0.29, 0.07), 0x0d0e0f, 1); ekle(b.geo(), parcaMat({ cift: true }), kutu, duz, true);
-    const lm = new THREE.MeshBasicNodeMaterial(); lm.colorNode = attribute('ek', 'vec4').rgb; this.lamba = new Yigin(new THREE.CircleGeometry(0.105, 14).translate(0, 0, 0.012), lm, this.isk.length * 3 + 1); this.grup.add(this.lamba.m);
+    const lm = new THREE.MeshBasicNodeMaterial(); lm.colorNode = attribute('ek', 'vec4').rgb; this.lamba = new Yigin(new THREE.CircleGeometry(0.105, 14).translate(0, 0, 0.012), lm, Math.min(this.isk.length, 1500) * 3 + 1); this.grup.add(this.lamba.m);
+    this.isikIz = new BolgeIz(160); for (const o of this.isk) this.isikIz.ekle(o.x, o.z, o);
     const lk = new Kalip().sil(0.032, 0.032, 2.75, 0, 1.38, -0.03, 0x9a9da0, 3, 8); ekle(lk.geo(), pm, lev, duz, true);
     ekle(new THREE.PlaneGeometry(0.62, 0.62).translate(0, 2.45, 0.008), dokuMat(levhaDoku(), 4, 4, true), lev, duz); const arka = new Kalip().ekle(new THREE.CircleGeometry(0.29, 16).rotateY(Math.PI).translate(0, 2.45, 0.002), 0x8b8e91, 3); ekle(arka.geo(), pm, lev, duz);
     const c = document.createElement('canvas'); c.width = 2048; c.height = 4096; const x = c.getContext('2d'); x.textAlign = 'center'; x.textBaseline = 'middle'; adlar.forEach((s, i) => { const X = (i % 4) * 512, Y = Math.floor(i / 4) * 64; x.fillStyle = '#f2f2ee'; x.fillRect(X, Y, 512, 64); x.fillStyle = '#12305e'; x.fillRect(X + 4, Y + 4, 504, 56); x.fillStyle = '#f5f5f2'; x.font = '600 38px "Archivo Variable", Arial'; x.fillText(s, X + 256, Y + 34, 480); }); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
@@ -68,8 +77,14 @@ export class Isaretler {
   }
   // 0 yeşil, 1 sarı, 2 kırmızı
   durum(u) { const g = u.g, Y = g.cift ? 17 : 26, K = g.cift ? 17 : 9, T = Y + K + 10, t = (this.t + g.t0) % T; if (u.faz === 0) return t < Y ? 0 : t < Y + 3 ? 1 : 2; const s = t - Y - 5; return s >= 0 && s < K ? 0 : s >= K && s < K + 3 ? 1 : 2; }
-  guncelle(dt) {
-    this.t += dt; const tik = Math.floor(this.t * 4); if (tik === this.sonTik) return; this.sonTik = tik; const l = this.lamba; l.bas();
-    for (const o of this.isk) { const d = this.durum(o.u); for (let i = 0; i < 3; i++) { const acik = i === 2 - d, c = [[1, 0.05, 0.03], [1, 0.55, 0.05], [0.05, 1, 0.45]][i], g = acik ? 3.4 : 0.035; l.koy(o.x + Math.sin(o.a) * 0, o.y + 0.29 - i * 0.29, o.z, o.a, 1, 1, 1, c[0] * g, c[1] * g, c[2] * g, 0); } } l.bitir();
+  guncelle(dt, p) {
+    this.t += dt; const tik = Math.floor(this.t * 4);
+    const hareket = p && (!this.sonLamba || Math.hypot(p.x - this.sonLamba.x, p.z - this.sonLamba.z) > 20);
+    if (tik === this.sonTik && !hareket) return; this.sonTik = tik;
+    if (p) this.sonLamba = { x: p.x, z: p.z };
+    const l = this.lamba; l.bas();
+    // Uzak lambalar çizilmez; durum() global simülasyon saatinden hesaplanır.
+    const yakin = p ? [...this.isikIz.yakin(p.x, p.z, 340)].filter(o => Math.hypot(o.x - p.x, o.z - p.z) < 340) : this.isk;
+    for (const o of yakin) { const d = this.durum(o.u); for (let i = 0; i < 3; i++) { const acik = i === 2 - d, c = [[1, 0.05, 0.03], [1, 0.55, 0.05], [0.05, 1, 0.45]][i], g = acik ? 3.4 : 0.035; l.koy(o.x + Math.sin(o.a) * 0, o.y + 0.29 - i * 0.29, o.z, o.a, 1, 1, 1, c[0] * g, c[1] * g, c[2] * g, 0); } } l.bitir();
   }
 }
