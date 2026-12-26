@@ -3,7 +3,7 @@ import * as THREE from 'three/webgpu';
 
 export const rast = (t => () => { t = (t + 0x6d2b79f5) | 0; let r = Math.imul(t ^ (t >>> 15), 1 | t); r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r; return ((r ^ (r >>> 14)) >>> 0) / 4294967296; });
 
-function gurultu(tohum, n) { // kenarları birbirine uyan gürültü
+export function gurultu(tohum, n) { // kenarları birbirine uyan gürültü
   const r = rast(tohum), g = Float32Array.from({ length: n * n }, r);
   return (u, v) => {
     u = ((u % 1) + 1) % 1 * n; v = ((v % 1) + 1) % 1 * n;
@@ -13,7 +13,7 @@ function gurultu(tohum, n) { // kenarları birbirine uyan gürültü
 }
 
 // Yükseklik dizisinden normal haritası (rg) + pürüzlülük (b)
-function normalYap(H, n, guc, pur, cikti, o = 0, ters = false) {
+export function normalYap(H, n, guc, pur, cikti, o = 0, ters = false) {
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
     const l = H[y * n + (x + n - 1) % n], r = H[y * n + (x + 1) % n], u = H[((y + n - 1) % n) * n + x], d = H[((y + 1) % n) * n + x];
     const nx = (l - r) * guc, ny = (d - u) * guc * (ters ? 1 : -1), L = Math.hypot(nx, ny, 1), k = o + ((ters ? n - 1 - y : y) * n + x) * 4;
@@ -67,11 +67,21 @@ export function zeminDokulari() {
     const ton = ((Math.sin(sat * 12.9 + i * 78.2) * 43758.5) % 1 + 1) % 1, y = Math.max(0, 1 - Math.pow(r, 6)), g = a(u, v), t = (52 + ton * 40 + g * 18) * (0.42 + 0.58 * Math.min(1, y * 2.2));
     return [t * 1.02, t, t * 0.97, y * 3 + g * 0.3, 0.62 + ton * 0.16 + (1 - y) * 0.2];
   }, 1.2);
-  const cimen = zeminDoku(512, (u, v) => {
-    const g = a(u, v), k = d(u, v), l = c(u, v), t = 0.55 + g * 0.5 + (k - 0.5) * 0.4;
-    return [(62 + l * 30) * t, (84 + l * 14) * t, (34 + l * 6) * t, g * 2 + k, 0.95];
-  }, 1.4);
-  return { asfalt, kaldirim, parke, cimen };
+  return { asfalt, kaldirim, parke, cimen: cimenDoku() };
+}
+
+// Çim: 2 m x 2 m. Üst üste binen ince yapraklar, arada yonca ve kuru sap.
+function cimenDoku() {
+  const n = 1024, r = rast(63), tuval = () => { const c = document.createElement('canvas'); c.width = c.height = n; return c.getContext('2d', { willReadFrequently: true }); }, C = tuval(), Y = tuval(), g = gurultu(64, 9), k = gurultu(65, 23);
+  C.fillStyle = '#2b2c18'; C.fillRect(0, 0, n, n); Y.fillStyle = '#000'; Y.fillRect(0, 0, n, n); C.lineCap = Y.lineCap = 'round';
+  for (let i = 0; i < 30000; i++) {
+    const x = r() * n, y = r() * n, a = r() * 6.283, L = 9 + r() * 17, t = i / 30000, u = g(x / n, y / n), kuru = r() < 0.05 + 0.16 * k(x / n, y / n), l = 13 + t * 17 + (u - 0.5) * 9 + r() * 7, w = 1.5 + r() * 1.5, e = Math.cos(a) * L, f = Math.sin(a) * L, q = (r() - 0.5) * 9;
+    C.strokeStyle = kuru ? `hsl(${44 + r() * 10},30%,${l + 10}%)` : `hsl(${72 + r() * 26},${32 + r() * 12}%,${l}%)`; Y.strokeStyle = `rgb(${60 + t * 170},0,0)`;
+    for (const ox of x < 30 ? [0, n] : x > n - 30 ? [0, -n] : [0]) for (const oy of y < 30 ? [0, n] : y > n - 30 ? [0, -n] : [0]) for (const c of [C, Y]) { c.lineWidth = w; c.beginPath(); c.moveTo(x + ox, y + oy); c.quadraticCurveTo(x + ox + e * 0.5 - q, y + oy + f * 0.5 + q, x + ox + e, y + oy + f); c.stroke(); }
+  }
+  for (let i = 0; i < 260; i++) { const x = 20 + r() * (n - 40), y = 20 + r() * (n - 40), b = 4 + r() * 3; if (k(x / n, y / n) < 0.5) continue; for (let q = 0; q < 3; q++) { const a = q * 2.094 + i; C.fillStyle = `hsl(${98 + r() * 12},30%,${24 + r() * 7}%)`; C.beginPath(); C.arc(x + Math.cos(a) * b, y + Math.sin(a) * b, b, 0, 7); C.fill(); } }
+  const y = Y.getImageData(0, 0, n, n).data, H = Float32Array.from({ length: n * n }, (_, i) => y[i * 4] / 255 * 2), m = new Uint8Array(n * n * 4); normalYap(H, n, 0.75, () => 0.93, m);
+  return { renk: dokuYap(new Uint8Array(C.getImageData(0, 0, n, n).data.buffer), n, true), normal: dokuYap(m, n, false) };
 }
 
 // ---------------- Dalga dokusu: rastgele yönlü çok sayıda dalganın toplamı ----------------

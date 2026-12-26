@@ -5,6 +5,7 @@ import * as THREE from 'three/webgpu';
 import { attribute, texture, positionWorld, normalWorld, mix, vec3, float, step, smoothstep, fract, floor, abs, max, uv, vec2 } from 'three/tsl';
 import { yatayNormal, gece, lamba, lambaIsle, sokakIsigi } from './ortak.js';
 import { birlestir } from './arazi.js';
+import { tasDose, tasNormal, zeminHaritasi } from './doseme.js';
 import { rast } from './dokular.js';
 
 export const YOL = 0.05, KAL = 0.18; // yolun ve kaldırımın araziden yüksekliği
@@ -12,13 +13,13 @@ const PARCA = 256;
 
 export function yollariKur(h, dk) {
   const grup = new THREE.Group(); yolIzgarasi(h);
-  kopru_ = kopruMaskesi(h); const mal = { asfalt: yolMat(dk, false), parke: yolMat(dk, true), alt: yolMat(dk, false), ray: rayMat(dk), bordur: bordurMat(dk), kaldirim: kaldirimMat(dk, 'kaldirim', 2, [0.185, 0.177, 0.163]), yaya: kaldirimMat(dk, 'meydan', 2.4, [0.2, 0.19, 0.172]), tavan: new THREE.MeshStandardNodeMaterial({ color: 0x6d6a64, roughness: 0.9, side: THREE.DoubleSide }) };
+  kopru_ = kopruMaskesi(h); const mal = { asfalt: yolMat(h, dk, false), parke: yolMat(h, dk, true), alt: yolMat(h, dk, false, true), ray: rayMat(dk), bordur: bordurMat(dk), kaldirim: kaldirimMat(h, dk), yaya: null, tavan: new THREE.MeshStandardNodeMaterial({ color: 0x6d6a64, roughness: 0.9, side: THREE.DoubleSide }) }; mal.yaya = mal.kaldirim;
   const Y = { asfalt: YOL, parke: YOL, ray: YOL, bordur: KAL, kaldirim: KAL, yaya: 0.035 };
   for (const ad in mal) for (const t of h.karolar(ad)) {
     const n = t.p.length / 2, P = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) { const x = t.x + t.p[i * 2] / 100, z = t.z + t.p[i * 2 + 1] / 100; P[i * 3] = x; P[i * 3 + 2] = z; P[i * 3 + 1] = ad === 'alt' ? h.zemin(x, z) - (h.gecit(x, z)?.d ?? 0) + YOL : ad === 'tavan' ? h.zemin(x, z) - 1 : yer(h, x, z) + Y[ad]; }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setIndex(new THREE.BufferAttribute(t.i, 1)); g.computeVertexNormals();
-    const m = new THREE.Mesh(g, mal[ad]); m.receiveShadow = true; m.castShadow = false; m.userData.uzak = ad === 'asfalt' ? 1500 : ad === 'kaldirim' || ad === 'yaya' ? 1000 : 500; grup.add(m);
+    const m = new THREE.Mesh(g, mal[ad]); m.receiveShadow = true; m.castShadow = false; m.renderOrder = 1; m.userData.uzak = ad === 'asfalt' ? 1500 : ad === 'kaldirim' || ad === 'yaya' ? 1000 : 500; grup.add(m);
   }
   grup.add(kenarKur(h, bordurMat(dk, true)), gecitDuvari(h, dk));
   { const c = cizgiler(h); c.traverse(m => { if (m.isMesh) m.userData.uzak = 380; }); grup.add(c); }
@@ -143,6 +144,8 @@ function isaretDoku() {
   goz('yama1', yama(38, 0.88)); goz('yama2', yama(52, 0.8)); goz('yama3', yama(30, 0.8));
   goz('rogar', g => { const m = g / 2; x.fillStyle = 'rgba(30,30,31,.8)'; x.beginPath(); x.arc(m, m, 122, 0, 7); x.fill(); x.fillStyle = '#4b4845'; x.beginPath(); x.arc(m, m, 104, 0, 7); x.fill(); x.strokeStyle = '#2a2826'; x.lineWidth = 6; x.beginPath(); x.arc(m, m, 88, 0, 7); x.stroke(); for (let i = -4; i < 5; i++) for (let j = -4; j < 5; j++) if (i * i + j * j < 17) { x.fillStyle = '#625e59'; x.fillRect(m + i * 18 - 6, m + j * 18 - 6, 12, 12); } });
   goz('izgara', g => { x.fillStyle = '#3b3937'; x.fillRect(20, 50, g - 40, g - 100); x.fillStyle = '#0b0b0b'; for (let i = 0; i < 9; i++) x.fillRect(34 + i * 22, 64, 11, g - 128); });
+  goz('telekom', g => { x.fillStyle = 'rgba(24,23,22,.9)'; x.fillRect(6, 40, g * 2 - 12, g - 80); for (const X of [16, g + 4]) { x.fillStyle = '#575451'; x.fillRect(X, 50, g - 20, g - 100); x.fillStyle = '#6b6762'; for (let i = 0; i < 9; i++) for (let j = 0; j < 6; j++) { x.save(); x.translate(X + 18 + i * 25, 63 + j * 26); x.rotate((i + j) % 2 ? 0.785 : -0.785); x.fillRect(-9, -2.5, 18, 5); x.restore(); } x.fillStyle = '#1b1a19'; x.fillRect(X + 12, 122, 18, 9); x.fillRect(X + g - 50, 122, 18, 9); } }, 2);
+  goz('su', g => { x.fillStyle = '#23211f'; x.fillRect(40, 40, g - 80, g - 80); x.fillStyle = '#5b5752'; x.fillRect(50, 50, g - 100, g - 100); x.strokeStyle = '#35322f'; x.lineWidth = 5; for (let i = 0; i < 7; i++) { x.beginPath(); x.moveTo(60, 66 + i * 21); x.lineTo(g - 60, 66 + i * 21); x.stroke(); } });
   goz('leke', g => { for (let i = 0; i < 26; i++) { const q = x.createRadialGradient(0, 0, 0, 0, 0, 40 + r() * 50); q.addColorStop(0, 'rgba(12,11,10,.22)'); q.addColorStop(1, 'rgba(12,11,10,0)'); x.save(); x.translate(g * 0.25 + r() * g * 0.5, g * 0.25 + r() * g * 0.5); x.fillStyle = q; x.beginPath(); x.arc(0, 0, 80, 0, 7); x.fill(); x.restore(); } });
   goz('iz', g => { for (const X of [70, 186]) { const q = x.createLinearGradient(X - 26, 0, X + 26, 0); q.addColorStop(0, 'rgba(10,10,10,0)'); q.addColorStop(0.5, 'rgba(10,10,10,.5)'); q.addColorStop(1, 'rgba(10,10,10,0)'); x.fillStyle = q; x.fillRect(X - 26, 0, 52, g); } });
   goz('zift', g => { x.strokeStyle = 'rgba(12,12,13,.85)'; x.lineWidth = 9; x.lineJoin = 'round'; x.beginPath(); let Y = 128; x.moveTo(-5, Y); for (let i = 0; i <= 24; i++) { Y += (r() - 0.5) * 11; Y = Math.min(200, Math.max(56, Y)); x.lineTo(i * (g * 2 + 10) / 24, i === 24 ? 128 : Y); } x.stroke(); }, 2);
@@ -152,8 +155,8 @@ function isaretDoku() {
 function cizgiler(h) {
   const doku = isaretDoku(), kume = new Map(), r = rast(303), grup = new THREE.Group();
   // Yola yapışan dörtgen: merkez, yön, en, boy. Araziye otursun diye 2,5 m'de bir bölünür.
-  const yapis = (kat, ad, x, z, dx, dz, en, boy, alt = false, ters = false) => {
-    const k = kat + Math.floor(x / PARCA) + ',' + Math.floor(z / PARCA), t = kume.get(k) || kume.set(k, { kat, p: [], u: [], i: [] }).get(k), N = Math.max(1, Math.ceil(boy / 2.5)), Y = (X, Z) => (alt ? h.zemin(X, Z) - (h.gecit(X, Z)?.d ?? 0) : yer(h, X, Z)) + YOL + (kat ? 0.018 : 0.012);
+  const yapis = (kat, ad, x, z, dx, dz, en, boy, alt = false, ters = false, yk = YOL) => {
+    const k = kat + Math.floor(x / PARCA) + ',' + Math.floor(z / PARCA), t = kume.get(k) || kume.set(k, { kat, p: [], u: [], i: [] }).get(k), N = Math.max(1, Math.ceil(boy / 2.5)), Y = (X, Z) => (alt ? h.zemin(X, Z) - (h.gecit(X, Z)?.d ?? 0) : yer(h, X, Z)) + yk + (kat ? 0.018 : 0.012);
     const [u0, v0, uw, vh] = HU[ad], e = 0.004; let o = 0; if (ters) { dx = -dx; dz = -dz; }
     for (let i = 0; i <= N; i++) { const f = -boy / 2 + boy * i / N, X = x + dx * f, Z = z + dz * f, lx = X + dz * en / 2, lz = Z - dx * en / 2, rx = X - dz * en / 2, rz = Z + dx * en / 2; o = t.p.length / 3; t.p.push(lx, Y(lx, lz), lz, rx, Y(rx, rz), rz); const v = v0 + e + (vh - e * 2) * i / N; t.u.push(u0 + e, v, u0 + uw - e, v); const q = t.p, enY = Math.max(q[o * 3 + 1], q[o * 3 + 4]), azY = Math.min(q[o * 3 + 1], q[o * 3 + 4]); if (i && Math.max(enY, q[o * 3 - 5], q[o * 3 - 2]) - Math.min(azY, q[o * 3 - 5], q[o * 3 - 2]) < 1.1) t.i.push(o - 2, o - 1, o, o, o - 1, o + 1); }
   };
@@ -179,6 +182,8 @@ function cizgiler(h) {
     if (asf && y.s < 3) for (let L = 14; L < y.L - 4; L += 22 + r() * 14) { const q = yerde(L, W - 0.62); if (q) yapis(0, 'izgara', q.x, q.z, -q.dz, q.dx, 0.55, 0.42, alt); }
     if (asf && y.s < 3 && y.db > 2 && y.L > 18) for (let i = 0; i < y.n; i++) { const q = yerde(y.L - 9 - r() * 3, -W + 0.3 + (y.w - 0.6) / y.n * (i + 0.5)); if (q) yapis(0, 'iz', q.x, q.z, q.dx, q.dz, 2.3, 5 + r() * 4, alt); }
   }
+  // kaldırım ve yaya yolu kapakları: telefon menholü, su vanası, yağmur ızgarası
+  for (const y of h.yollar) { if (y.s > 6 || y.alt || y.rampa || y.L < 12) continue; for (let L = 5 + r() * 18; L < y.L - 3; L += 11 + r() * 24) { const yan = r() < 0.5 ? -1 : 1, q = h.yolNokta(y, L, y.s < 6 ? (y.w / 2 + 0.95 + r() * 0.5) * yan : (r() - 0.5) * (y.w - 1.5)), kal = h.kaldirimda(q.x, q.z); if (y.s < 6 ? !kal : kal || !h.yayada(q.x, q.z)) continue; if (h.kopru(q.x, q.z) !== null || h.gecit(q.x, q.z)) continue; const u = r(), ad = u < 0.4 ? 'telekom' : u < 0.62 ? 'rogar' : 'su', b = ad === 'telekom' ? 0.72 : ad === 'su' ? 0.42 : 0.8; yapis(0, ad, q.x, q.z, q.dx, q.dz, ad === 'telekom' ? 1.44 : b, b, false, false, kal ? KAL : 0.035); } }
   // yaya geçitleri ve dur çizgileri
   const cizili = [];
   for (const [yi, L, isikli] of h.gecitler) {
@@ -215,28 +220,26 @@ function raylar(h) {
 }
 
 // ---------------- Malzemeler ----------------
-function yolMat(dk, tas) {
+function yolMat(h, dk, tas, alt = false) {
   const m = new THREE.MeshStandardNodeMaterial(), P = positionWorld.xz, F = dk.foto, leke = (x, y) => texture(dk.asfalt.normal, vec2(P.x.div(x), P.y.div(y))).b.sub(0.84).mul(6);
+  const Z = zeminHaritasi(h), ken = alt ? float(9) : texture(Z.kir, Z.uv).a.sub(0.5).mul(-8), oluk = smoothstep(0.75, 0.05, ken); // ken: bordürden içeri metre. Oluk: kenarda biriken toz ve is
+  if (tas) { const t = tasDose(h, dk, true), renk = t.renk.mul(oluk.mul(0.3).oneMinus()); m.colorNode = renk; m.roughnessNode = t.pur; m.normalNode = tasNormal(t.n); m.emissiveNode = sokakIsigi(renk); return m; }
   const orn = (f, uv) => [texture(f.renk, uv).rgb.div(vec3(...f.ort)), texture(f.yuzey, uv)];
-  let c, y;
-  if (tas) { [c, y] = orn(F.parke, P.div(2.5)); c = c.mul(vec3(0.115, 0.11, 0.102)); }
-  else {
-    // Aynı doku iki ayrı ölçü ve yönde karışır: tekrar göze batmaz. Üstüne 30 metrelik gerçek lekeler ve lastik izleri biner.
-    const a = orn(F.asfalt, P.div(2.7)), b = orn(F.asfalt, vec2(P.x.mul(0.8).sub(P.y.mul(0.6)), P.x.mul(0.6).add(P.y.mul(0.8))).div(2.1)), k = smoothstep(-0.25, 0.25, leke(37, 41)), e = orn(F.asfalt_eski, P.yx.div(3)), ke = smoothstep(0.32, 0.5, leke(23, 19));
-    const g = texture(F.asfalt_genis.renk, P.div(30)).rgb.div(vec3(...F.asfalt_genis.ort));
-    c = mix(mix(a[0], b[0], k), e[0].mul(0.8), ke).mul(g.r.mul(0.75).add(0.25)).mul(vec3(0.074, 0.073, 0.072)); y = mix(mix(a[1], b[1], k), e[1], ke);
-  }
+  // Aynı doku iki ayrı ölçü ve yönde karışır: tekrar göze batmaz. Üstüne 30 metrelik gerçek lekeler ve lastik izleri biner.
+  const a = orn(F.asfalt, P.div(2.7)), b = orn(F.asfalt, vec2(P.x.mul(0.8).sub(P.y.mul(0.6)), P.x.mul(0.6).add(P.y.mul(0.8))).div(2.1)), k = smoothstep(-0.25, 0.25, leke(37, 41)), e = orn(F.asfalt_eski, P.yx.div(3)), ke = smoothstep(0.32, 0.5, leke(23, 19));
+  const g = texture(F.asfalt_genis.renk, P.div(30)).rgb.div(vec3(...F.asfalt_genis.ort)), toz = smoothstep(-0.3, 0.6, leke(5.3, 7.1)), y = mix(mix(a[1], b[1], k), e[1], ke);
+  const c = mix(mix(a[0], b[0], k), e[0].mul(0.8), ke).mul(g.r.mul(0.75).add(0.25)).mul(vec3(0.074, 0.073, 0.072)).mul(mix(vec3(1), mix(vec3(0.62, 0.6, 0.57), vec3(1.42, 1.34, 1.2), toz), oluk));
   const renk = c.mul(leke(83, 71).mul(0.22).add(1).clamp(0.7, 1.3));
-  m.colorNode = renk; m.roughnessNode = y.b.mul(0.55).add(0.4).clamp(0.45, 1); m.normalNode = yatayNormal(y, tas ? 1.3 : 0.9, normalWorld); m.emissiveNode = sokakIsigi(renk); return m;
+  m.colorNode = renk; m.roughnessNode = y.b.mul(0.55).add(0.4).clamp(0.45, 1); m.normalNode = yatayNormal(y, 0.9, normalWorld); m.emissiveNode = sokakIsigi(renk); return m;
 }
 // Fotoğraftan taş döşeme: B dokunun gerçek boyu (metre)
-export function dosemeRengi(dk, ad, B, ton) {
+function dosemeRengi(dk, ad, B, ton) {
   const f = dk.foto[ad], P = positionWorld.xz, g = dk.foto.asfalt_genis, ge = texture(g.renk, P.yx.div(26)).r.div(g.ort[0]), n = texture(dk.asfalt.normal, P.div(47)).b.sub(0.84).mul(6);
   const c = texture(f.renk, P.div(B)).rgb.div(vec3(...f.ort)); return [c.mul(vec3(...ton)).mul(ge.mul(0.55).add(0.45)).mul(n.mul(0.25).add(1).clamp(0.7, 1.3)), texture(f.yuzey, P.div(B))];
 }
-function kaldirimMat(dk, ad, B, ton) {
-  const m = new THREE.MeshStandardNodeMaterial(), [renk, y] = dosemeRengi(dk, ad, B, ton);
-  m.colorNode = renk; m.emissiveNode = sokakIsigi(renk); m.roughnessNode = y.b.mul(0.6).add(0.36); m.normalNode = yatayNormal(y, 1.2, normalWorld); return kopruyeUyarla(m, dk, false);
+function kaldirimMat(h, dk) {
+  const m = new THREE.MeshStandardNodeMaterial(), t = tasDose(h, dk), renk = t.renk.mul(t.kir.b.mul(0.22).oneMinus());
+  m.colorNode = renk; m.emissiveNode = sokakIsigi(renk); m.roughnessNode = t.pur; m.normalNode = tasNormal(t.n); return kopruyeUyarla(m, dk, false);
 }
 // Bordür: gri granit; ana kavşak çevresinde İstanbul'un sarı beyaz boyalı taşı
 function bordurMat(dk, yuz) {
