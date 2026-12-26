@@ -5,11 +5,19 @@ import { attribute, texture, uv, vec2, vec3, float, floor, mod, mix, step } from
 import { Yigin, Kalip, parcaMat } from './yigin.js';
 import { gece, sokakIsigi } from './ortak.js';
 import { YaziAtlas, karma } from './isimler.js';
+import { esyaMalzemesi } from './cephe-mat.js';
+import { yeniKaliplar } from './cephe-parca.js';
+import { rast } from './dokular.js';
 
 export const P = { SIVA: 0, TAS: 1, TASKEMER: 2, TASBALKON: 3, TUGLA: 4, AHSAP: 5, BETON: 6, BALKON: 7, KLIMA: 8, TENTE: 9, TABELA: 10, BAYRAK: 11, CANAK: 12, DEPO: 13, BACA: 14, CAMASIR: 15, KEPENK: 16, TABELA_AD: 17, BAYRAK_AD: 18, LEVHA: 19, KITABE: 20, HARF: 21 };
+// Sokak cephelerinin parçaları (kalıpları cephe-parca.js'te). Ad: [en çok kaç tane, kaç metreye kadar, gölge]
+const YENI = { S_DAR: [5000, 135], S_DAR2: [4000, 135], S_BASIK: [4000, 135], S_YARIM: [3000, 135], S_UZUN: [5000, 135], S_UCGEN: [2500, 135], S_YAYLI: [2500, 135], S_KAPILI: [2500, 135], S_AHSAP: [3000, 135], S_KUCUK: [3000, 125], S_YAN: [2500, 130], S_TASKEMER: [1500, 130], S_KAPI: [900, 150], S_KAPIKEMER: [600, 150], S_KEMERV: [1, 1], S_ZEMPEN: [2000, 150], DENIZLIK: [6000, 125],
+  FRANSIZ: [900, 110], KBALKON: [2000, 230, 1], KDEMIR: [900, 120], ABALKON: [3000, 230, 1], ADEMIR: [1200, 130], ADUVAR: [1500, 230, 1], ACAM: [800, 230, 1], SAKSI: [150, 60], CICEK: [250, 65], PARMAKLIK: [700, 80], PANJUR: [500, 100], KATSILME: [6000, 170], DENTIL: [2500, 100], PAYANDA: [1200, 160, 1], SUTUNCE: [2500, 230], BASLIK: [900, 130], BALUSTRAD: [2500, 170],
+  BORU: [1500, 140], KABLO: [900, 90], SAYAC: [300, 80], CEPHECANAK: [500, 130, 1], SPOT: [400, 70], KASALAR: [150, 80, 1], ASKILIK: [150, 80, 1], MASALAR: [150, 80, 1], SAKSILAR: [200, 80, 1], GUNES: [700, 260, 1], YATIKDEPO: [500, 260, 1], ANTEN: [700, 160], CATIPEN: [500, 260, 1], DISUNITE: [700, 160, 1], CARDAK: [250, 260, 1], SIPERLIK: [900, 130] };
+Object.keys(YENI).forEach((a, i) => { P[a] = 22 + i; }); const AYAR = Object.fromEntries(Object.entries(YENI).map(([a, v]) => [P[a], v])), UZ = { 8: 130, 15: 90, 14: 260, 12: 200, 13: 260 }, AD = 11;
 const ADLI = { 17: 0, 18: 1, 19: 2, 20: 3, 21: 4 }; // gerçek adla yazılan türler -> yazı biçimi
-const HUC = 96, SINIR = { 0: 9000, 1: 9000, 2: 5000, 3: 5000, 4: 5000, 5: 4000, 6: 6000, 7: 5000, 8: 4000, 9: 2500, 10: 4500, 11: 1800, 12: 2500, 13: 1500, 14: 2500, 15: 1500, 16: 3000, 17: 256, 18: 256, 19: 64, 20: 64, 21: 64 };
-const ADLAR = ['LOKANTA', 'KAHVE', 'BAKKAL', 'BÜFE', 'TERZİ', 'BALIKÇI', 'KUNDURA', 'ECZANE', 'KİTABEVİ', 'BAHARATÇI', 'MÜZİK ALETLERİ', 'SİMİT', 'BAKLAVA', 'LOKUM', 'NALBURİYE', 'ELEKTRİK', 'HIRDAVAT', 'AYDINLATMA', 'KUYUMCU', 'SAATÇİ', 'KIRTASİYE', 'TUHAFİYE', 'KUMAŞ', 'ZÜCCACİYE', 'KURUYEMİŞ', 'TURŞUCU', 'DÖNER', 'KEBAP SALONU', 'ÇAY OCAĞI', 'BERBER', 'OTEL', 'EMLAK', 'TELEFON', 'GÖZLÜKÇÜ', 'ÇANTA', 'AYAKKABI', 'OYUNCAK', 'PEYNİRCİ', 'ÇİÇEKÇİ', 'FIRIN', 'KASAP', 'MANAV', 'DÖVİZ', 'HALI KİLİM', 'ANTİKA', 'SAHAF', 'DENİZ MALZ.', 'POMPA', 'RULMAN', 'BOYA', 'ÇORBACI', 'PİDE LAHMACUN', 'BÖREKÇİ', 'KOKOREÇ', 'TATLICI', 'FOTOĞRAF', 'ÇİLİNGİR', 'TESİSAT', 'TÜTÜN', 'BALIK EKMEK', 'MEYHANE', 'PASTANE', 'BİJUTERİ', 'İPLİK DÜĞME'];
+const GOLGE_UZ = 75 * 75, HUC = 96, SINIR = { 0: 1, 1: 1, 2: 1200, 3: 1, 4: 1, 5: 1, 6: 1, 7: 1, 8: 2200, 9: 1500, 10: 3500, 11: 900, 12: 2000, 13: 700, 14: 2200, 15: 300, 16: 1, 17: 256, 18: 256, 19: 64, 20: 64, 21: 64 };
+export const ADLAR = ['LOKANTA', 'KAHVE', 'BAKKAL', 'BÜFE', 'TERZİ', 'BALIKÇI', 'KUNDURA', 'ECZANE', 'KİTABEVİ', 'BAHARATÇI', 'MÜZİK ALETLERİ', 'SİMİT', 'BAKLAVA', 'LOKUM', 'NALBURİYE', 'ELEKTRİK', 'HIRDAVAT', 'AYDINLATMA', 'KUYUMCU', 'SAATÇİ', 'KIRTASİYE', 'TUHAFİYE', 'KUMAŞ', 'ZÜCCACİYE', 'KURUYEMİŞ', 'TURŞUCU', 'DÖNER', 'KEBAP SALONU', 'ÇAY OCAĞI', 'BERBER', 'OTEL', 'EMLAK', 'TELEFON', 'GÖZLÜKÇÜ', 'ÇANTA', 'AYAKKABI', 'OYUNCAK', 'PEYNİRCİ', 'ÇİÇEKÇİ', 'FIRIN', 'KASAP', 'MANAV', 'DÖVİZ', 'HALI KİLİM', 'ANTİKA', 'SAHAF', 'DENİZ MALZ.', 'POMPA', 'RULMAN', 'BOYA', 'ÇORBACI', 'PİDE LAHMACUN', 'BÖREKÇİ', 'KOKOREÇ', 'TATLICI', 'FOTOĞRAF', 'ÇİLİNGİR', 'TESİSAT', 'TÜTÜN', 'BALIK EKMEK', 'MEYHANE', 'PASTANE', 'BİJUTERİ', 'İPLİK DÜĞME'];
 const ZEMIN = ['#a3201c', '#17324f', '#1d1d1f', '#e9e5da', '#1f5134', '#f0c419', '#5a2f1b', '#efefef', '#7a1420', '#23364a', '#f2efe6', '#c4571b'];
 
 function tabelaDoku() { // 4 x 16 tabela
@@ -61,14 +69,15 @@ function kaliplar() {
 export class Cephe {
   constructor() { this.hc = new Map(); this.son = null; this.grup = new THREE.Group(); this.uzak = 230; this.adlar = []; this.adNo = new Map(); }
   // Gerçek adlı parça
-  adli(tur, x, y, z, a, sx, ad) { let n = this.adNo.get(ad); if (n === undefined) { this.adNo.set(ad, n = this.adlar.length); this.adlar.push(ad); } this.ekle(tur, x, y, z, a, sx, 1, 1, 1, n); }
+  adli(tur, x, y, z, a, sx, ad, sy = 1) { let n = this.adNo.get(ad); if (n === undefined) { this.adNo.set(ad, n = this.adlar.length); this.adlar.push(ad); } this.ekle(tur, x, y, z, a, sx, 1, 1, 1, n, sy); }
   // Bir parça kaydet
-  ekle(tur, x, y, z, a, sx, r, g, b, tohum) { const k = Math.floor(x / HUC) * 10007 + Math.floor(z / HUC); let c = this.hc.get(k); if (!c) this.hc.set(k, c = { x: (Math.floor(x / HUC) + 0.5) * HUC, z: (Math.floor(z / HUC) + 0.5) * HUC, l: [] }); c.l.push(tur, x, y, z, a, sx, r, g, b, tohum); }
-  kur() {
-    for (const c of this.hc.values()) c.l = Float32Array.from(c.l);
-    const m = parcaMat({ cift: true }), tm = this._tabelaMat(), g = kaliplar(); this.a0 = new YaziAtlas(8, 32, 512, 128); this.a1 = new YaziAtlas(2, 32, 1024, 128); const ta = this._adMat(this.a0, false), tl = this._adMat(this.a1, true); this.y = {};
-    const golge = new Set([P.TASBALKON, P.BALKON, P.TENTE, P.BAYRAK, P.DEPO, P.BACA, P.KLIMA, P.CANAK]);
-    for (const t in g) { const Y = this.y[t] = new Yigin(g[t].geo(), ADLI[t] !== undefined ? (+t <= P.BAYRAK_AD ? ta : tl) : +t === P.TABELA || +t === P.BAYRAK ? tm : m, SINIR[t], golge.has(+t)); Y.m.layers.set(1); this.grup.add(Y.m); }
+  ekle(tur, x, y, z, a, sx, r, g, b, tohum, sy = 1) { const k = Math.floor(x / HUC) * 10007 + Math.floor(z / HUC); let c = this.hc.get(k); if (!c) this.hc.set(k, c = { x: (Math.floor(x / HUC) + 0.5) * HUC, z: (Math.floor(z / HUC) + 0.5) * HUC, l: new Float32Array(AD * 64), n: 0 }); if (c.n + AD > c.l.length) { const l = new Float32Array(c.l.length * 2); l.set(c.l); c.l = l; } const l = c.l, i = c.n; l[i] = tur; l[i + 1] = x; l[i + 2] = y; l[i + 3] = z; l[i + 4] = a; l[i + 5] = sx; l[i + 6] = r; l[i + 7] = g; l[i + 8] = b; l[i + 9] = tohum; l[i + 10] = sy; c.n += AD; }
+  kur(dk) {
+    for (const c of this.hc.values()) c.l = c.l.slice(0, c.n);
+    const m = parcaMat({ cift: true }), tm = this._tabelaMat(), g = kaliplar(), em = esyaMalzemesi(dk), yg = yeniKaliplar(P, rast(61)); this.a0 = new YaziAtlas(8, 32, 512, 128); this.a1 = new YaziAtlas(2, 32, 1024, 128); const ta = this._adMat(this.a0, false), tl = this._adMat(this.a1, true); this.y = {};
+    const golge = new Set([P.TASBALKON, P.BALKON, P.TENTE, P.BAYRAK, P.DEPO, P.BACA, P.KLIMA, P.CANAK]); this.u = {}; const uzakta = (t, k, mt, en) => { const Y = this.u[t] = new Yigin(k.geo(), mt, en, false); Y.m.layers.set(1); this.grup.add(Y.m); }; // gölge düşürenlerin uzaktaki gölgesiz eşi
+    for (const t in g) { const Y = this.y[t] = new Yigin(g[t].geo(), ADLI[t] !== undefined ? (+t <= P.BAYRAK_AD ? ta : tl) : +t === P.TABELA || +t === P.BAYRAK ? tm : m, SINIR[t], golge.has(+t)); Y.m.layers.set(1); this.grup.add(Y.m); if (golge.has(+t) && ADLI[t] === undefined) uzakta(t, g[t], +t === P.TABELA || +t === P.BAYRAK ? tm : m, SINIR[t]); }
+    for (const t in yg) { const [en, , go] = AYAR[t], Y = this.y[t] = new Yigin(yg[t].geo(), em, en, !!go); Y.m.layers.set(1); this.grup.add(Y.m); if (go) uzakta(t, yg[t], em, en); }
     return this.grup;
   }
   _adMat(at, kes) {
@@ -81,13 +90,13 @@ export class Cephe {
   }
   izle(p) {
     if (this.son && Math.hypot(p.x - this.son.x, p.z - this.son.z) < 22) return; this.son = { x: p.x, z: p.z };
-    for (const t in this.y) this.y[t].bas();
+    for (const t in this.y) this.y[t].bas(); for (const t in this.u) this.u[t].bas();
     const yakin = [...this.hc.values()].map(c => [Math.hypot(c.x - p.x, c.z - p.z), c]).filter(q => q[0] < this.uzak + HUC * 0.7).sort((a, b) => a[0] - b[0]);
     // yakındaki gerçek adlar uzaklığa göre sıralanır, sığanlar yazı tahtasına çizilir
-    const is = [[], []]; for (const [, c] of yakin) { const l = c.l; for (let i = 0; i < l.length; i += 10) { const b = ADLI[l[i]]; if (b === undefined) continue; const d = Math.hypot(l[i + 1] - p.x, l[i + 3] - p.z); if (d < 190) is[b > 1 ? 1 : 0].push([d, l[i + 9] * 8 + b, b, this.adlar[l[i + 9]]]); } }
+    const is = [[], []]; for (const [, c] of yakin) { const l = c.l; for (let i = 0; i < l.length; i += AD) { const b = ADLI[l[i]]; if (b === undefined) continue; const d = Math.hypot(l[i + 1] - p.x, l[i + 3] - p.z); if (d < 190) is[b > 1 ? 1 : 0].push([d, l[i + 9] * 8 + b, b, this.adlar[l[i + 9]]]); } }
     const AT = [this.a0, this.a1]; AT.forEach((a, i) => a.sec(is[i].sort((u, v) => u[0] - v[0]).map(q => q.slice(1))));
-    for (const [, c] of yakin) { const l = c.l; for (let i = 0; i < l.length; i += 10) { const b = ADLI[l[i]]; if (b === undefined) continue; const n = AT[b > 1 ? 1 : 0].yer.get(l[i + 9] * 8 + b); if (n !== undefined) this.y[l[i]].koy(l[i + 1], l[i + 2], l[i + 3], l[i + 4], l[i + 5], b === 4 ? l[i + 5] : 1, 1, 1, 1, 1, n); else if (!b) this.y[P.TABELA].koy(l[i + 1], l[i + 2], l[i + 3], l[i + 4], l[i + 5], 1, 1, 1, 1, 1, karma(this.adlar[l[i + 9]]) % 64); } }
-    for (const [, c] of yakin) { const l = c.l; for (let i = 0; i < l.length; i += 10) if (ADLI[l[i]] === undefined) this.y[l[i]].koy(l[i + 1], l[i + 2], l[i + 3], l[i + 4], l[i + 5], 1, 1, l[i + 6], l[i + 7], l[i + 8], l[i + 9]); }
-    for (const t in this.y) this.y[t].bitir();
+    for (const [, c] of yakin) { const l = c.l; for (let i = 0; i < l.length; i += AD) { const b = ADLI[l[i]]; if (b === undefined) continue; const n = AT[b > 1 ? 1 : 0].yer.get(l[i + 9] * 8 + b); if (n !== undefined) this.y[l[i]].koy(l[i + 1], l[i + 2], l[i + 3], l[i + 4], l[i + 5], b === 4 ? l[i + 5] : l[i + 10], 1, 1, 1, 1, n); else if (!b) this.y[P.TABELA].koy(l[i + 1], l[i + 2], l[i + 3], l[i + 4], l[i + 5], l[i + 10], 1, 1, 1, 1, karma(this.adlar[l[i + 9]]) % 64); } }
+    const ol = this.uzak / 230; for (const [, c] of yakin) { const l = c.l; for (let i = 0; i < l.length; i += AD) { const t = l[i]; if (ADLI[t] !== undefined) continue; const u = (AYAR[t]?.[1] || UZ[t] || 230) * ol + 22, X = l[i + 1] - p.x, Z = l[i + 3] - p.z; if (X * X + Z * Z > u * u) continue; (X * X + Z * Z > GOLGE_UZ ? this.u[t] || this.y[t] : this.y[t])?.koy(l[i + 1], l[i + 2], l[i + 3], l[i + 4], l[i + 5], l[i + 10], 1, l[i + 6], l[i + 7], l[i + 8], l[i + 9]); } }
+    for (const t in this.y) this.y[t].bitir(); for (const t in this.u) this.u[t].bitir();
   }
 }
