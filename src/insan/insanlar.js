@@ -2,6 +2,7 @@
 import * as THREE from 'three/webgpu';
 import { attribute, texture, textureLoad, vertexIndex, ivec2, int, vec3, float, floor, fract, mod, mix, sin, cos, normalize, transformNormalToView, uv, hash, varying, step, smoothstep, screenCoordinate, dot } from 'three/tsl';
 import { Yigin, Kalip, parcaMat } from '../dunya/yigin.js';
+import { BolgeIz } from '../dunya/bolgeler.js';
 import { gece } from '../dunya/ortak.js';
 import { rast } from '../dunya/dokular.js';
 
@@ -73,12 +74,29 @@ export class Insanlar {
   _acik(ax, az, bx, bz) { const L = Math.hypot(bx - ax, bz - az), n = Math.ceil(L / 0.6); for (let i = 1; i <= n; i++) if (!this.yurunur(ax + (bx - ax) * i / n, az + (bz - az) * i / n)) return false; const y = this.h.yuzey(ax, az) + 0.6; return this.carp.isin(ax, y, az, bx, y, bz) >= 1 && !this.carp.daire(bx, bz, 0.5); }
   // Yaya geçitlerinin iki kaldırım ucu. Karşıya yalnız buradan geçilir.
   _gecitKur() {
-    this.gec = []; for (const [x, z, dx, dz, w, yi, L] of this.h.cizgiGecit) { const uc = e => { for (let d = w / 2 - 0.4; d < w / 2 + 5; d += 0.3) { const X = x - dz * d * e, Z = z + dx * d * e; if (this.yurunur(X, Z) && this.yurunur(X - dz * 0.7 * e, Z + dx * 0.7 * e)) return [X - dz * 0.5 * e, Z + dx * 0.5 * e]; } return null; }, a = uc(1), b = uc(-1); if (!a || !b) continue; const sap = [a, b].every(([X, Z]) => [-1.1, 1.1].every(q => this.yurunur(X + dx * q, Z + dz * q))) ? 2.2 : 0; this.gec.push({ sap, x, z, dx, dz, w, uc: [a, b], isik: (this.isaret?.yolIsik.get(yi) || []).filter(u => Math.abs(u.L - L) < 14) }); }
+    this.gec = new BolgeIz(64);
+    for (const veri of this.h.cizgiGecit) this.gec.ekle(veri[0], veri[1], { veri, hazir: false, g: null });
+  }
+  * _gecitYakin(o) {
+    // Geçit geometrisinin yürünebilirliği yalnızca bir yaya yaklaştığında hesaplanır.
+    for (const k of this.gec.yakin(o.x, o.z, 30)) {
+      const [x, z, dx, dz, w, yi, L] = k.veri;
+      if (Math.abs(x - o.x) > 30 || Math.abs(z - o.z) > 30) continue;
+      if (!k.hazir) {
+        k.hazir = true;
+        const uc = e => { for (let d = w / 2 - 0.4; d < w / 2 + 5; d += 0.3) { const X = x - dz * d * e, Z = z + dx * d * e; if (this.yurunur(X, Z) && this.yurunur(X - dz * 0.7 * e, Z + dx * 0.7 * e)) return [X - dz * 0.5 * e, Z + dx * 0.5 * e]; } return null; };
+        const a = uc(1), b = uc(-1); if (a && b) {
+          const sap = [a, b].every(([X, Z]) => [-1.1, 1.1].every(q => this.yurunur(X + dx * q, Z + dz * q))) ? 2.2 : 0;
+          k.g = { sap, x, z, dx, dz, w, uc: [a, b], isik: (this.isaret?.yolIsik.get(yi) || []).filter(u => Math.abs(u.L - L) < 14) };
+        }
+      }
+      if (k.g) yield k.g;
+    }
   }
   _gecilir(g, arabalar) { if (g.isik.length) { if (!g.isik.every(u => this.isaret.durum(u) === 2)) return false; } for (const c of arabalar) { const ex = c.x - g.x, ez = c.z - g.z, d = Math.hypot(ex, ez); if (d > 38) continue; if (d < g.w / 2 + 2.5) { if (c.v > 0.4) return false; continue; } if (c.v > 0.8 && -(ex * Math.sin(c.a) + ez * Math.cos(c.a)) / d > 0.6 && d < 6 + c.v * 3) return false; } return true; }
   _hedefSec(o) {
     const r = this.r; if (!this.gec) this._gecitKur();
-    if (r() < 0.45 && !(o.gecS > this.t)) for (const g of this.gec) { if (Math.abs(g.x - o.x) > 30 || Math.abs(g.z - o.z) > 30) continue; const i = Math.hypot(g.uc[0][0] - o.x, g.uc[0][1] - o.z) < Math.hypot(g.uc[1][0] - o.x, g.uc[1][1] - o.z) ? 0 : 1, a = g.uc[i], sap = (r() - 0.5) * g.sap, X = a[0] + g.dx * sap, Z = a[1] + g.dz * sap; if (!this._acik(o.x, o.z, X, Z)) continue; o.hx = X; o.hz = Z; o.g = { g, i, asama: 0, sap }; return true; }
+    if (r() < 0.45 && !(o.gecS > this.t)) for (const g of this._gecitYakin(o)) { const i = Math.hypot(g.uc[0][0] - o.x, g.uc[0][1] - o.z) < Math.hypot(g.uc[1][0] - o.x, g.uc[1][1] - o.z) ? 0 : 1, a = g.uc[i], sap = (r() - 0.5) * g.sap, X = a[0] + g.dx * sap, Z = a[1] + g.dz * sap; if (!this._acik(o.x, o.z, X, Z)) continue; o.hx = X; o.hz = Z; o.g = { g, i, asama: 0, sap }; return true; }
     for (let k = 0; k < 10; k++) { const a = o.a + (r() - 0.5) * (k < 5 ? 1.1 : 5.5), L = (k < 7 ? 7 : 2.5) + r() * (k < 7 ? 15 : 4), x = o.x + Math.sin(a) * L, z = o.z + Math.cos(a) * L; if (this._acik(o.x, o.z, x, z)) { o.hx = x; o.hz = z; return true; } } o.bek = 1 + r() * 2; return false;
   }
   _dogur(p, yakin) { const r = this.r; for (let k = 0; k < 14; k++) { const a = r() * 6.283, d = (yakin ? 8 : 62) + r() * (yakin ? 110 : 60), x = p.x + Math.sin(a) * d, z = p.z + Math.cos(a) * d; if (!this.yurunur(x, z) || this.carp.daire(x, z, 0.5) || (this.h.kopru(x, z) === null && this.h.kiyiya(x, z) < 3)) continue; const y = this.h.ayak(x, z), g = r() < 0.4 ? 2 : 1, dur = r() < 0.2, aa = r() * 6.283; for (let i = 0; i < g; i++) { const X = x + Math.cos(aa) * 0.62 * i, Z = z - Math.sin(aa) * 0.62 * i; if (this.carp.daire(X, Z, 0.4)) continue; this.yay.push({ x: X, z: Z, y, a: dur && i ? aa + Math.PI : aa, v: 0, hv: 1.05 + r() * 0.5, tohum: Math.floor(r() * 9000), faz: r() * 20, bek: dur ? 20 + r() * 40 : 0, tel: r() < 0.12, kac: 0 }); } return; } }
