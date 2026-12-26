@@ -1,7 +1,7 @@
 // İstanbul 3D: her şeyin birleştiği yer.
 import '@fontsource-variable/archivo/wdth.css';
 import * as THREE from 'three/webgpu';
-import { pass, rtt, vec2, screenSize, uniform, vec3, float, mix, screenUV, smoothstep, renderOutput, saturation } from 'three/tsl';
+import { pass, rtt, vec2, screenSize, uniform, vec3, float, mix, screenUV, smoothstep, renderOutput, saturation, luminance } from 'three/tsl';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { haritaYukle, metre } from './harita.js';
@@ -76,10 +76,12 @@ async function kur() {
   const kd = kose3.getTextureNode(), adim = vec2(1).div(screenSize).mul(2.2), yumusak = [[0, 0], [1, 0.4], [-0.4, 1], [-1, -0.4], [0.4, -1], [1.7, -1.5], [-1.7, 1.5], [1.5, 1.7], [-1.5, -1.7]].map(([x, y]) => kd.sample(screenUV.add(adim.mul(vec2(x, y)))).r.max(0.25)).reduce((t, v) => t.add(v)).div(9);
   const aoGuc = uniform(PAR.has('aosuz') ? 0 : 1), isikli = smoothstep(0.5, 3, renk.r.max(renk.g)), golge = mix(float(1), yumusak, aoGuc.mul(float(1).sub(isikli.mul(0.6))));
   const cikti = renderOutput(renk.mul(golge).add(tasma)), kose = smoothstep(1.05, 0.35, screenUV.sub(0.5).length());
-  const kon = cikti.rgb.clamp(0, 1), egri = kon.mul(kon).mul(float(3).sub(kon.mul(2))); post.outputNode = saturation(mix(kon, egri, 0.55), 1.12).mul(mix(float(0.8), float(1), kose));
+  // Renk ayarı saate göre: karşıtlık, doygunluk, ışıkta sıcak gölgede serin ton
+  const ton = { kontrast: uniform(0.55), doygun: uniform(1.12), isik: uniform(new THREE.Vector3(1, 1, 1)), golge: uniform(new THREE.Vector3(1, 1, 1)) };
+  const kon = cikti.rgb.clamp(0, 1), egri = kon.mul(kon).mul(float(3).sub(kon.mul(2))), boyali = saturation(mix(kon, egri, ton.kontrast), ton.doygun); post.outputNode = boyali.mul(mix(ton.golge, ton.isik, smoothstep(0.1, 0.65, luminance(kon)))).mul(mix(float(0.84), float(1), kose));
 
   const saatler = Object.keys(SAATLER); let si = Math.max(0, saatler.indexOf(PAR.get('saat') || JSON.parse(localStorage.getItem('istanbul3d-ayar') || '{}').saat || 'aksam'));
-  const saatAyarla = async i => { si = i; await gok.ayarla(saatler[i]); tasma.strength.value = saatler[i] === 'gece' ? 0.42 : 0.12; tasma.threshold.value = { gece: 1, aksam: 5 }[saatler[i]] ?? 12; $('saat').textContent = SAATLER[saatler[i]].ad; };
+  const saatAyarla = async i => { si = i; await gok.ayarla(saatler[i]); { const s = SAATLER[saatler[i]]; ton.kontrast.value = s.kontrast; ton.doygun.value = s.doygun; ton.isik.value.set(...s.isikT); ton.golge.value.set(...s.golgeT); } tasma.strength.value = saatler[i] === 'gece' ? 0.42 : 0.12; tasma.threshold.value = { gece: 1, aksam: 5 }[saatler[i]] ?? 12; $('saat').textContent = SAATLER[saatler[i]].ad; };
   await saatAyarla(si); ilerle(0.97); await nefes();
 
   let arac = true, oyun = false, ses = null, sonra = 0, birik = 0, on = performance.now(), fpsT = 0, fpsN = 0, girisT = 0, kurtar = false;
@@ -144,6 +146,6 @@ async function kur() {
   const basla = () => { if (oyun) return; oyun = true; $('giris').classList.add('git'); $('gosterge').hidden = false; b.blur(); basildi.clear(); try { ses ||= new MotorSesi(); ses.duzey(menu.a.ses / 100); trafik.kornaCal = (o, d) => ses.korna(d); tram.zil = d => ses.zil(d); sahil.duduk = d => { if (oyun && !menu.acik) ses.duduk(d); }; } catch { /* ses yoksa sessiz oyna */ } };
   b.onclick = basla; b.focus();
   // Geliştirme ve deneme için
-  window.oyun = { kare, carsi, aoGuc, kose3, post, menu, tram, insan, sahil, trafik, isaret, cephe, h, carp, araba, yaya, kam, kamera, gok, su, render, sahne, olcum, basla, bin, in_, saat: a => saatAyarla(saatler.indexOf(a)), bak: (x, y, z, X, Y, Z) => { dondur = true; oyun = false; kam.position.set(x, y, z); kam.lookAt(X, Y, Z); }, birak: () => { dondur = false; oyun = true; } };
+  window.oyun = { kare, carsi, aoGuc, kose3, ton, SAATLER, post, menu, tram, insan, sahil, trafik, isaret, cephe, h, carp, araba, yaya, kam, kamera, gok, su, render, sahne, olcum, basla, bin, in_, saat: a => saatAyarla(saatler.indexOf(a)), bak: (x, y, z, X, Y, Z) => { dondur = true; oyun = false; kam.position.set(x, y, z); kam.lookAt(X, Y, Z); }, birak: () => { dondur = false; oyun = true; } };
 }
 kur().catch(e => { console.error(e); $('basla').textContent = 'Açılamadı'; $('giris').querySelector('p').textContent = 'Oyun açılamadı. Güncel Chrome, Edge ya da Safari ile dene. Hata: ' + e.message; });

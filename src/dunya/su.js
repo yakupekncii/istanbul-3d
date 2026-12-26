@@ -1,7 +1,7 @@
 // Haliç ve Boğaz suyu: şehrin gerçek yansıması, dört ölçekte dalga, güneş parıltısı, kıyı köpüğü.
 import * as THREE from 'three/webgpu';
 import { positionWorld, positionLocal, cameraPosition, texture, reflector, vec2, vec3, float, normalize, dot, max, pow, mix, exp, smoothstep, time, uniform, Fn, reflect, length, sin, saturate, Discard } from 'three/tsl';
-import { kiyiD, gece, lamba } from './ortak.js';
+import { kiyiD, gece, lamba, ufukRenk } from './ortak.js';
 
 // Köşe dalgaları (salınım): yön, dalga boyu, yükseklik
 const DALGA = [[0.92, 0.39, 27, 0.085], [0.6, 0.8, 16.5, 0.06], [0.99, -0.14, 9.7, 0.04], [0.3, 0.95, 6.1, 0.022]];
@@ -39,7 +39,7 @@ export function suKur(dalga, oran = 0.5) {
     const F = float(0.02).add(float(0.98).mul(pow(float(1).sub(nv), 5))).mul(mix(float(1), float(0.78), smoothstep(60, 900, uz))).toVar();
     const kay = e2.mul(mix(float(0.15), float(0.03), smoothstep(10, 600, uz)));
 
-    const yan = ayna.sample(ayna.uvNode.add(vec2(kay.x, kay.y.mul(1.9).abs().negate()))).level(mix(float(0.6), float(2.6), smoothstep(30, 500, uz))).rgb.min(u.gok.mul(1.9));
+    const yan = ayna.sample(ayna.uvNode.add(vec2(kay.x, kay.y.mul(1.9).abs().negate()))).level(mix(float(0.6), float(2.6), smoothstep(30, 500, uz))).rgb.min(u.gok.mul(1.9)).max(ufukRenk(v.negate()).mul(smoothstep(60, 400, uz)).mul(0.4)); // aynanın boş yeri siyah benek bırakmasın
     const kd = kiyiD().negate(); // kıyıdan denize metre
     const sig = exp(max(kd, 0).div(-9)), tepe = saturate(e2.x.mul(0.5).add(0.5));
     const govde = mix(u.derin, u.sacilan, sig.mul(0.55).add(tepe.mul(0.28)).add(esinti.mul(0.12)));

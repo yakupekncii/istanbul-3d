@@ -1,9 +1,13 @@
 // Bütün malzemelerin paylaştığı değerler: gece mi, lamba rengi ne, kıyı haritası nerede.
 import * as THREE from 'three/webgpu';
-import { uniform, texture, positionWorld, vec2, vec3, mix, cross, normalize, transformNormalToView, float } from 'three/tsl';
+import { uniform, texture, positionWorld, vec2, vec3, mix, cross, normalize, transformNormalToView, float, max, length } from 'three/tsl';
 
 export const gece = uniform(0);                          // 0 gündüz, 1 gece
 export const lamba = uniform(new THREE.Color(1, 0.62, 0.3));
+
+// Ufkun rengi, yöne göre: gök fotoğrafının ufuk şeridi beş katsayıya indirilir. Gök, pus ve su aynı rengi kullanır, ufukta dikiş kalmaz.
+export const ufuk = Array.from({ length: 5 }, () => uniform(new THREE.Vector3()));
+export const ufukRenk = yon => { const y = yon.xz.div(max(length(yon.xz), 1e-4)).toVar(); return max(ufuk[0].add(ufuk[1].mul(y.x)).add(ufuk[2].mul(y.y)).add(ufuk[3].mul(y.x.mul(y.x).sub(y.y.mul(y.y)))).add(ufuk[4].mul(y.x.mul(y.y).mul(2))), vec3(0)); };
 
 let kiyiDoku, boyut;
 export function kiyiHaritasi(h) {
