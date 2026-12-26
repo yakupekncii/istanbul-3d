@@ -2,6 +2,7 @@
 import * as THREE from 'three/webgpu';
 import { uv, smoothstep } from 'three/tsl';
 import { Yigin } from '../dunya/yigin.js';
+import { BolgeIz } from '../dunya/bolgeler.js';
 import { camMat, agirTeker, TIPLER, govde, teker, taksiTabela, aracMat } from './arac-model.js';
 import { rast } from '../dunya/dokular.js';
 
@@ -21,11 +22,21 @@ export class Trafik {
     h.yollar.forEach((y, i) => { if (!this.uy[i]) return; ek(y.a, y, 1); if (!y.t) ek(y.b, y, -1); });
     // çıkmaza giren yolları ele
     for (let tur = 0; tur < 12; tur++) for (const [d, l] of this.cikis) this.cikis.set(d, l.filter(([y, yon]) => { const u = yon > 0 ? y.b : y.a, o = (this.cikis.get(u) || []).filter(([z]) => z !== y); return o.length > 0 || y.s < 2; }));
-    this.dogum = []; for (const [, l] of this.cikis) for (const [y, yon] of l) for (let i = 0; i < y.L * [3, 2.6, 1.6, 0.35][y.s]; i += 40) this.dogum.push([y, yon]);
+    // Doğum adaylarını yolun tamamı yerine mekânsal olarak indeksle.
+    this.dogum = new BolgeIz(160);
+    for (const [, l] of this.cikis) for (const [y, yon] of l) {
+      const adim = 40 / [3, 2.6, 1.6, 0.35][y.s];
+      for (let bas = 0; bas < y.L; bas += adim) {
+        const son = Math.min(y.L, bas + adim), orta = (bas + son) * 0.5;
+        const q = h.yolNokta(y, yon > 0 ? orta : y.L - orta);
+        this.dogum.ekle(q.x, q.z, { y, yon, bas, son });
+      }
+    }
     const mat = aracMat(), isikli = this.isikli = aracMat(0.13); this.mat = mat; this.y = {}; this.cam = {}; const cm = camMat(); for (const t in TIPLER) { if (TIPLER[t].paket) { this.y[t] = this._yig(paket.geo[t], paket.mat, 200, true); continue; } const g = govde(t), n = t === 'otobus' ? 40 : 160; this.y[t] = this._yig(g.geo, t === 'otobus' ? isikli : mat, n, true); this.cam[t] = this._yig(g.cam, cm, n); this.cam[t].m.renderOrder = 5; }
     this.tek = this._yig(teker().geo(), mat, 500, true); this.atek = this._yig(agirTeker().geo(), mat, 500, true); this.ptek = paket.teker.map(g => this._yig(g, paket.mat, 1300, true)); this.tab = this._yig(taksiTabela().geo(), mat, 260); this.iz = new Map();
     { const g = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, color: 0x000000, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }), u = uv().sub(0.5).abs().mul(2); m.opacityNode = smoothstep(1, 0.62, u.x).mul(smoothstep(1, 0.86, u.y)).mul(0.62); m.fog = false; this.golge = new Yigin(g, m, 620); this.golge.m.receiveShadow = false; this.golge.m.renderOrder = 2; this.golge.m.layers.set(1); this.grup.add(this.golge.m); }
     this._parkKur();
+    this.parkIz = new BolgeIz(160); for (const o of this.park) this.parkIz.ekle(o.x, o.z, o);
   }
   _yig(g, m, n, golge) { const y = new Yigin(g, m, n, golge); y.m.layers.set(1); this.grup.add(y.m); return y; }
 
@@ -45,8 +56,14 @@ export class Trafik {
   }
   _nokta(y, yon, L, s) { const q = this.h.yolNokta(y, yon > 0 ? L : y.L - L, this._yan(y, yon, s) * yon); return { x: q.x, z: q.z, dx: q.dx * yon, dz: q.dz * yon }; }
   _dogur(p, ilk) {
-    const r = this.r, D = this.dogum; for (let k = 0; k < 260; k++) {
-      const [y, yon] = D[Math.floor(r() * D.length)]; const L = r() * y.L, s = Math.floor(r() * this._serit(y, yon)), q = this._nokta(y, yon, L, s), d = Math.hypot(q.x - p.x, q.z - p.z); if (d > 330 || d < (ilk ? 26 : 150)) continue;
+    const r = this.r;
+    // 50 m hareket toleransı ile yakındaki adayları tekrar kullan; bütün İstanbul'u tarama.
+    if (!this.dogumSon || Math.hypot(p.x - this.dogumSon.x, p.z - this.dogumSon.z) > 50) {
+      this.dogumSon = { x: p.x, z: p.z }; this.dogumYakin = [...this.dogum.yakin(p.x, p.z, 450)];
+    }
+    const D = this.dogumYakin; if (!D.length) return;
+    for (let k = 0; k < 100; k++) {
+      const { y, yon, bas, son } = D[Math.floor(r() * D.length)]; const L = bas + r() * (son - bas), s = Math.floor(r() * this._serit(y, yon)), q = this._nokta(y, yon, L, s), d = Math.hypot(q.x - p.x, q.z - p.z); if (d > 330 || d < (ilk ? 26 : 150)) continue;
       let c = sec(CINS, r()); if (c === 'otobus' && y.s > 1) c = 'sedan'; if (c === 'minibus' && y.s > 2) c = 'hatch'; const t = c === 'taksi' ? (r() < 0.8 ? 'sedan' : 'minivan') : c, T = TIPLER[t]; if (this.l.some(o => Math.hypot(o.x - q.x, o.z - q.z) < 6 + (T.L + o.T.L) / 2) || this.engel.some(o => Math.hypot(o.x - q.x, o.z - q.z) < 12)) continue;
       const renk = c === 'taksi' ? (r() < 0.12 ? TURKUAZ : TAKSI) : c === 'otobus' ? BUS : c === 'minibus' ? DOLMUS : c === 'panel' ? RENK[0][0] : sec(RENK, r());
       const o = { t, T, taksi: c === 'taksi', renk, x: q.x, z: q.z, a: Math.atan2(q.dx, q.dz), v: 5, y: this.h.ayak(q.x, q.z, y.alt || y.rampa ? -9 : undefined), yol: y, yon, L, s, son: null, dur: null, bek: 0, gec: 0, huy: 0.82 + r() * 0.4, don: 0, tek: 0, tohum: Math.floor(r() * 900), fren: 0, eg: 0, sars: 0 }; this.l.push(o); return;
@@ -91,7 +108,7 @@ export class Trafik {
       const d = Math.hypot(o.x - p.x, o.z - p.z); if (d > 110) return; B.makeScale(T.W * 1.16, 1, T.L * 1.05); B.setPosition(0, 0.035, 0); A.multiplyMatrices(M, B); this.golge.koyM(A, 1, 1, 1, 0); for (const z of T.aks) for (const s of [-1, 1]) { E.set(o.tek || 0, z > 0 ? (o.don || 0) : 0, 0, 'YXZ'); if (s < 0) { E.y += Math.PI; E.x = -E.x; } B.makeRotationFromEuler(E); B.scale(V.set(T.paket ? T.r : 0.115 * (T.H > 3 ? 1.35 : 1), T.r, T.r)); B.setPosition(s * (T.iz || T.W / 2 - 0.125), T.r, z); A.multiplyMatrices(M, B); (T.paket ? this.ptek[T.tek] : T.H > 2.6 ? this.atek : this.tek).koyM(A, 1, 1, 1, 0); }
     };
     for (const o of this.l) bir(o, true);
-    if (!this.pson || Math.hypot(p.x - this.pson.x, p.z - this.pson.z) > 25) { this.pson = { x: p.x, z: p.z }; this.pyak = this.park.filter(o => Math.hypot(o.x - p.x, o.z - p.z) < 190); }
+    if (!this.pson || Math.hypot(p.x - this.pson.x, p.z - this.pson.z) > 25) { this.pson = { x: p.x, z: p.z }; this.pyak = [...this.parkIz.yakin(p.x, p.z, 215)].filter(o => Math.hypot(o.x - p.x, o.z - p.z) < 215); }
     for (const o of this.pyak) bir(o, false);
     for (const t in this.y) { this.y[t].bitir(); this.cam[t]?.bitir(); } this.tek.bitir(); this.atek.bitir(); for (const q of this.ptek) q.bitir(); this.tab.bitir(); this.golge.bitir();
   }
